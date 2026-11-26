@@ -51,4 +51,7 @@ train:
 reproduce:
 	uv run python -m tse_dzhynsa_bot.reproduce --alias champion
 
-.PHONY: setup lint test up down pull push backfill collect marks run rerun bad-batch count train reproduce
+index:
+	uv run python -m tse_dzhynsa_bot.rag build
+
+.PHONY: setup lint test up down pull push backfill collect marks run rerun bad-batch count train reproduce index

@@ -6,7 +6,7 @@ x-s3-env: &s3-env
 
 services:
   postgres:
-    image: postgres:16
+    image: pgvector/pgvector:pg16  # PostgreSQL 16 + pgvector 0.8 (Lab 3 retrieval index)
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-dzhynsa}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dzhynsa}

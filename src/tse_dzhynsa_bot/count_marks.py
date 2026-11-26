@@ -10,8 +10,7 @@ from tse_dzhynsa_bot.ad_marks import has_mark
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def main() -> None:
-    raw = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "data" / "raw"
+def count(raw: Path) -> None:
     print(f"{'channel':<20}{'posts':>8}{'ads':>7}{'ad %':>7}")
     for ch_dir in sorted(p for p in raw.iterdir() if p.is_dir()):
         posts = ads = 0
@@ -22,6 +21,10 @@ def main() -> None:
                     ads += has_mark(json.loads(line)["text"])
         share = 100 * ads / posts if posts else 0
         print(f"{ch_dir.name:<20}{posts:>8}{ads:>7}{share:>6.1f}%")
+
+
+def main() -> None:
+    count(Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "data" / "raw")
 
 
 if __name__ == "__main__":

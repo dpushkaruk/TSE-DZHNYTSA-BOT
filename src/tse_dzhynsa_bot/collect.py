@@ -5,6 +5,10 @@ A day is always rewritten in full and sorted by id, so running the same
 interval twice gives the same files (idempotent).
 
     uv run python -m tse_dzhynsa_bot.collect --since 2026-06-01 --until 2026-10-27
+
+Probe candidate channels (last 30 days into data/probe, then count ad marks):
+
+    uv run python -m tse_dzhynsa_bot.collect --probe --channels chan1 chan2
 """
 
 import argparse
@@ -20,6 +24,7 @@ from zoneinfo import ZoneInfo
 import yaml
 from dotenv import load_dotenv
 from telethon import TelegramClient
+from telethon.errors import RPCError
 from telethon.tl.types import MessageEntityTextUrl, MessageEntityUrl
 
 KYIV = ZoneInfo("Europe/Kyiv")
@@ -73,13 +78,18 @@ async def collect(channels: list[str], since: date, until: date, out_dir: Path) 
     async with client:
         for channel in channels:
             days = defaultdict(list)
-            # newest first, starting just before `end`; stop once we pass `start`
-            async for m in client.iter_messages(channel, offset_date=end):
-                if m.date < start:
-                    break
-                if m.action is not None:
-                    continue
-                days[m.date.astimezone(KYIV).date()].append(to_record(channel, m))
+            try:
+                # newest first, starting just before `end`; stop once we pass `start`
+                async for m in client.iter_messages(channel, offset_date=end):
+                    if m.date < start:
+                        break
+                    if m.action is not None:
+                        continue
+                    days[m.date.astimezone(KYIV).date()].append(to_record(channel, m))
+            except RPCError as e:
+                # private, banned or renamed channel: skip it, keep the others, write nothing
+                print(f"{channel}: SKIPPED ({type(e).__name__})")
+                continue
             d = since
             while d <= until:
                 write_day(out_dir, channel, d, days.get(d, []))
@@ -97,10 +107,17 @@ def main() -> None:
     ap.add_argument("--until", type=date.fromisoformat, default=yesterday)
     ap.add_argument("--out", type=Path, default=ROOT / "data" / "raw")
     ap.add_argument("--channels", nargs="*")
+    ap.add_argument("--probe", action="store_true", help="last 30 days into data/probe + mark count")
     args = ap.parse_args()
     cfg = yaml.safe_load((ROOT / "configs" / "channels.yaml").read_text(encoding="utf-8"))
     channels = args.channels or cfg["channels"]
+    if args.probe:
+        args.since, args.out = yesterday - timedelta(days=29), ROOT / "data" / "probe"
     asyncio.run(collect(channels, args.since, args.until, args.out))
+    if args.probe:
+        from tse_dzhynsa_bot.count_marks import count
+
+        count(args.out)
 
 
 if __name__ == "__main__":

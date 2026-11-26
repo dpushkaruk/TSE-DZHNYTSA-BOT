@@ -1,0 +1,35 @@
+# Lab 3: every retrieval and LLM setting in one file (design.md 5.3, 6.1).
+# The index, the evaluation and the serving path all read this file, so the index
+# that was evaluated is the index that is served. Changing a corpus/chunking/embedding
+# value gives a new index_version (hash), so old and new indexes live side by side.
+
+corpus:
+  table: posts_clean        # warehouse table filled by ingest_daily
+  since: 2026-10-01        # Oct-Nov: test + live months, keeps `make index` ~10 min on CPU
+  until: null               # null = up to the last loaded day
+  min_chars: 40             # skip "Підписатися"-like stubs
+
+chunking:
+  chunk_size: 800           # characters; most posts fit in one chunk
+  overlap: 100              # characters shared by neighbouring chunks
+
+embedding:
+  model: intfloat/multilingual-e5-small   # 384-dim, UA+RU, ~120 MB ONNX, CPU
+  revision: main
+  onnx_file: onnx/model.onnx
+  max_length: 256           # tokens
+  batch_size: 64
+
+retrieval:
+  top_k: 5
+
+llm:                        # Ollama's OpenAI-compatible endpoint; same code would talk to vLLM or an API
+  base_url: http://localhost:11434/v1
+  model: qwen3:4b
+  temperature: 0.0
+  max_tokens: 300
+
+prompts:
+  classify: prompts/classify_v1.md
+  answer: prompts/answer_v1.md
+  judge: prompts/judge_v1.md
