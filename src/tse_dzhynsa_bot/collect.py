@@ -107,7 +107,9 @@ def main() -> None:
     ap.add_argument("--until", type=date.fromisoformat, default=yesterday)
     ap.add_argument("--out", type=Path, default=ROOT / "data" / "raw")
     ap.add_argument("--channels", nargs="*")
-    ap.add_argument("--probe", action="store_true", help="last 30 days into data/probe + mark count")
+    ap.add_argument(
+        "--probe", action="store_true", help="last 30 days into data/probe + mark count"
+    )
     args = ap.parse_args()
     cfg = yaml.safe_load((ROOT / "configs" / "channels.yaml").read_text(encoding="utf-8"))
     channels = args.channels or cfg["channels"]
