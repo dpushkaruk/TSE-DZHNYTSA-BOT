@@ -118,10 +118,15 @@ class Embedder:
         self.input_names = {i.name for i in self.session.get_inputs()}
         self.batch_size = e["batch_size"]
 
-    def _embed(self, texts: list[str]) -> np.ndarray:
-        out = []
-        for i in range(0, len(texts), self.batch_size):
-            enc = self.tokenizer.encode_batch(texts[i : i + self.batch_size])
+    def _embed(self, texts: list[str], progress: bool = False) -> np.ndarray:
+        # batches of similar length: a short post is not padded to the longest one,
+        # which is most of the CPU time on Telegram posts (lengths vary 40..4000 chars)
+        order = np.argsort([len(t) for t in texts], kind="stable")
+        out: np.ndarray | None = None
+        t0, n_batches = time.perf_counter(), max(1, -(-len(texts) // self.batch_size))
+        for b, i in enumerate(range(0, len(texts), self.batch_size), 1):
+            idx = order[i : i + self.batch_size]
+            enc = self.tokenizer.encode_batch([texts[j] for j in idx])
             ids = np.array([x.ids for x in enc], dtype=np.int64)
             mask = np.array([x.attention_mask for x in enc], dtype=np.int64)
             feed = {"input_ids": ids, "attention_mask": mask}
@@ -130,11 +135,19 @@ class Embedder:
             states = self.session.run(None, feed)[0]  # (batch, tokens, dim)
             m = mask[..., None].astype(np.float32)
             vec = (states * m).sum(axis=1) / np.clip(m.sum(axis=1), 1e-9, None)
-            out.append(vec / np.linalg.norm(vec, axis=1, keepdims=True))
-        return np.vstack(out) if out else np.zeros((0, 0), dtype=np.float32)
+            if out is None:
+                out = np.zeros((len(texts), vec.shape[1]), dtype=np.float32)
+            out[idx] = vec / np.linalg.norm(vec, axis=1, keepdims=True)
+            if progress and (b % 20 == 0 or b == n_batches):
+                done, spent = min(i + self.batch_size, len(texts)), time.perf_counter() - t0
+                eta = spent / done * (len(texts) - done)
+                print(
+                    f"  embedded {done}/{len(texts)}  {done / spent:.0f}/s  eta {eta / 60:.1f} min"
+                )
+        return out if out is not None else np.zeros((0, 0), dtype=np.float32)
 
-    def passages(self, texts: list[str]) -> np.ndarray:
-        return self._embed([f"passage: {t}" for t in texts])
+    def passages(self, texts: list[str], progress: bool = False) -> np.ndarray:
+        return self._embed([f"passage: {t}" for t in texts], progress)
 
     def query(self, question: str) -> np.ndarray:
         return self._embed([f"query: {question}"])[0]
@@ -158,8 +171,10 @@ def build(eng: Engine, cfg: dict, limit: int | None = None) -> dict:
     version = index_version(cfg)
     posts = read_corpus(eng, cfg, limit)
     chunks = chunk_posts(posts, cfg["chunking"]["chunk_size"], cfg["chunking"]["overlap"])
+    print(f"index {version}: {len(posts)} posts -> {len(chunks)} chunks, embedding...")
+    embedder = Embedder(cfg) if len(chunks) else None  # loading the model is not timed
     t0 = time.perf_counter()
-    vecs = Embedder(cfg).passages(chunks["text"].tolist()) if len(chunks) else []
+    vecs = embedder.passages(chunks["text"].tolist(), progress=True) if embedder else []
     embed_s = time.perf_counter() - t0
     rows = [
         {**r, "index_version": version, "embedding": to_pgvector(v)}

@@ -5,7 +5,7 @@
 
 corpus:
   table: posts_clean        # warehouse table filled by ingest_daily
-  since: 2026-10-01        # Oct-Nov: test + live months, keeps `make index` ~10 min on CPU
+  since: 2026-11-01        # November: live month, never in train/val/test (~16k posts, ~20 min on CPU)
   until: null               # null = up to the last loaded day
   min_chars: 40             # skip "Підписатися"-like stubs
 
@@ -23,13 +23,30 @@ embedding:
 retrieval:
   top_k: 5
 
-llm:                        # Ollama's OpenAI-compatible endpoint; same code would talk to vLLM or an API
-  base_url: http://localhost:11434/v1
-  model: qwen3:4b
-  temperature: 0.0
-  max_tokens: 300
+llm:                        # Claude Haiku 5.5 via the Anthropic API; key = ANTHROPIC_API_KEY in .env
+  provider: anthropic       # anthropic | openai (any OpenAI-compatible server: Ollama, vLLM)
+  base_url: null            # null = https://api.anthropic.com
+  model: claude-haiku-5-5
+  effort: low               # how much the model thinks before answering (no temperature on this model)
+  max_tokens: 1024          # thinking + answer
+  price_usd_per_mtok: {input: 0.10, output: 0.50}   # list price for prompts up to 100K tokens
+  # Rejected local alternative (design.md 7.1): ~25-30 s/post, cold start ~180 s on the laptop CPU
+  # provider: openai
+  # base_url: http://localhost:11434/v1
+  # model: qwen3:4b-instruct  # qwen3:4b (thinking variant) took ~80 s/post
+  # temperature: 0.0
+  # max_tokens: 300
+
+classify:                   # LLM baseline on the Lab 2 task (llm_classify.py)
+  sample_size: 1000         # fixed test sample (~2 s/post via the API; 120 when it ran on CPU)
+  max_ads: 200              # all marked test ads up to this many, the rest random non-ads
+  max_tokens: 1024          # overrides llm.max_tokens (JSON ~40 tokens + thinking; 100 for local qwen)
+  seed: 0
+  few_shot_k: 4             # few-shot: k/2 nearest ads + k/2 nearest non-ads from TRAIN months
+  bank_negatives: 600       # non-ads in the few-shot example bank (all train ads are in it)
+  example_chars: 500        # each example cut to this length in the prompt
 
 prompts:
-  classify: prompts/classify_v1.md
+  classify: prompts/classify_v2.md  # v1 = baseline run 68ff8f5d (footer false positives)
   answer: prompts/answer_v1.md
   judge: prompts/judge_v1.md

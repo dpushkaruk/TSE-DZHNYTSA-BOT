@@ -21,6 +21,7 @@ dependencies = [
     "tokenizers==0.23.3",
     "fastapi>=0.162.0",
     "uvicorn>=0.54.0",
+    "anthropic>=2.14.0",
 ]
 
 [dependency-groups]

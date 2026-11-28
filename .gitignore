@@ -21,3 +21,6 @@ mlartifacts/
 *.db
 *.pkl
 feature_repo/data/
+
+# unattended run logs (scripts/run_lab3.ps1)
+logs/

@@ -1,0 +1,63 @@
+# Brands / services / channels to look for in UNMARKED posts (mine_dzhynsa.py --entities).
+# Matching: any alias as a case-insensitive substring, so add spellings (UA/RU/Latin) and
+# a word stem where endings change ("Епіцентр" matches "Епіцентрі", "Епіцентром").
+# Seeded from the zero-shot false positives of 2026-11-28; extend by hand.
+entities:
+  - name: Епіцентр
+    aliases: [Epicentr, Эпицентр]
+  - name: lifecell
+    aliases: [лайфсел, лайфсєл]
+  - name: Durev VPN
+    aliases: [durev]
+  - name: Київстар
+    aliases: [Kyivstar, Киевстар]
+  - name: Vodafone
+    aliases: [водафон]
+  - name: Нова пошта
+    aliases: [Nova Poshta, новою поштою, новій пошті]
+  - name: Rozetka
+    aliases: [розетк]
+  - name: monobank
+    aliases: [монобанк]
+  - name: ПриватБанк
+    aliases: [PrivatBank, приватбанк]
+  - name: казино
+    aliases: [casino, слоти, фриспін, freespin]
+  - name: ставки
+    aliases: [букмекер, bet, бетинг]
+  # People and agencies (DP, 2026-11-28). Mostly political PR: label "unsure" unless the
+  # post is clearly a paid placement. Stems match word endings; exact = whole word only.
+  - name: СБУ
+    aliases: [SBU]
+    exact: true
+  - name: ГУР
+    aliases: [GUR]
+    exact: true
+  - name: Рінат Ахметов
+    aliases: [Ахметов, Akhmetov]
+  - name: Кличко
+    aliases: [Кличк, Klitschko]
+  - name: Гордон
+    aliases: [Gordon]
+  - name: Гончаренко
+    aliases: [Гончаренк, Goncharenko]
+  - name: Арахамія
+    aliases: [Арахамі, Арахамия, Arakhamia]
+  - name: Бужанський
+    aliases: [Бужанськ, Бужанск, Buzhansky]
+  - name: Тимошенко
+    aliases: [Тимошенк, Tymoshenko]
+  - name: Поклад
+    aliases: [Poklad]
+  - name: Порошенко
+    aliases: [Порошенк, Poroshenko]
+  - name: Разумков
+    aliases: [Razumkov]
+  - name: Єрмак
+    aliases: [Ермак, Yermak]
+  - name: Стерненко
+    aliases: [Стерненк, Sternenko]
+    exclude_channels: [ssternenko]   # his own channel: not a placement
+  - name: Лачен
+    aliases: [Lachen]
+    exclude_channels: [lachentyt]
