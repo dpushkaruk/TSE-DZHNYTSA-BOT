@@ -48,6 +48,6 @@ classify:                   # LLM baseline on the Lab 2 task (llm_classify.py)
   example_chars: 500        # each example cut to this length in the prompt
 
 prompts:
-  classify: prompts/classify_v2.md  # v1 = baseline run 68ff8f5d (footer false positives)
+  classify: prompts/classify_v3.md  # v1 = run 68ff8f5d (footer FP), v2 = 2c39d727 / gold 5a71ea67, v3 = gold 8d299e9a (political)
   answer: prompts/answer_v1.md
   judge: prompts/judge_v1.md

@@ -3,8 +3,8 @@
 Some posts in Ukrainian Telegram news channels are paid placements published without the advertising mark ("джинса").
 This project collects new posts from 14 public Ukrainian channels once a day with Telethon.
 Posts the channels mark as ads become free training labels: the mark is removed and a model learns what an ad looks like.
-Every post is then classified as `ad`, `regular` or `dzhynsa` (unmarked, but the model says it reads like an ad), first with a TF-IDF baseline and later with a local LLM that sees similar posts.
-The owner reviews the top-20 suspects weekly, and in Lab 5 a Telegram bot agent answers questions about which channels publish hidden ads.
+Every post is then classified as `ad`, `regular` or `dzhynsa` (unmarked, but the model says it reads like an ad), with a TF-IDF baseline and, as a second opinion with a written reason, an LLM (Claude Haiku) that can search the channels' own posts.
+The owner reviews the top-20 suspects weekly, and in Lab 5 a Telegram bot agent sends subscribers a digest of suspected hidden ads with the evidence.
 
 Design document: [docs/design.md](docs/design.md).
 
@@ -19,6 +19,9 @@ Design document: [docs/design.md](docs/design.md).
 | Quality gate present | `make bad-batch` fails `quality_check`; screenshots in `docs/screenshots/` | Lab 2 |
 | Experiments tracked | every run in MLflow experiment `dzhynsa-lab2` has params, metrics, `data_version`, `git_commit` | Lab 2 |
 | Model registered with lineage | `dzhynsa-tfidf@champion` tagged with `data_version` and `git_commit`; `make reproduce` rebuilds it | Lab 2 |
+| LLM component evaluated | `eval/questions_v1.yaml` (44 questions): hit@k, MRR and LLM-judge answer score logged as runs in MLflow `dzhynsa-lab3-rag`; the LLM classifier is logged in `dzhynsa-lab2` next to TF-IDF on the same test sample | Lab 3 |
+| Prompts versioned | prompt files in `prompts/`; `prompt_<role>_sha256` is a parameter of every LLM run | Lab 3 |
+| Cost and latency recorded | every LLM run logs tokens in / out, `cost_usd`, p50 / p95 / cold latency | Lab 3 |
 
 ## Quick start
 
@@ -67,3 +70,45 @@ Without `make` (e.g. Windows PowerShell), run the Python steps as `uv run --env-
 **Reproduction.** `make reproduce` reads `git_commit` and `data_version` from `dzhynsa-tfidf@champion`, checks the commit out in `.repro/`, runs `dvc pull`, retrains and fails if test PR-AUC differs by more than **0.01** (covers thread and BLAS differences; the split and seeds are fixed).
 
 **Result.** MLflow experiment `dzhynsa-lab2`, model `dzhynsa-tfidf` v1 `@champion` (run, `git_commit` and `data_version` are stored as tags of the registered version). `make reproduce`: `reproduced pr_auc 0.7494, registered 0.7494, diff 0.0000, tol 0.01` (pass).
+
+## Lab 3: LLM baseline and retrieval
+
+```bash
+# .env needs ANTHROPIC_API_KEY (Claude Haiku); every other setting is in configs/rag.yaml
+make index    # PowerShell: uv run --env-file .env python -m tse_dzhynsa_bot.rag build
+uv run --env-file .env python -m tse_dzhynsa_bot.rag search "хто рекламував VPN" --k 5
+uv run --env-file .env python -m tse_dzhynsa_bot.llm_classify --mode zero_shot   # or few_shot
+uv run --env-file .env python -m tse_dzhynsa_bot.rag_eval --top-k 3 5 10        # --no-llm: retrieval only
+uv run --env-file .env python -m tse_dzhynsa_bot.mine_dzhynsa --entities configs/dzhynsa_entities.yaml
+uv run --env-file .env python -m tse_dzhynsa_bot.gold_eval --prompt prompts/classify_v3.md   # hand-labelled set
+powershell -ExecutionPolicy Bypass -File scripts\run_lab3.ps1                  # the whole chain, logged to logs\
+```
+
+**Index.** `make index` prints the document count. November corpus (`configs/rag.yaml`): `index b58353bac297: 15070 documents, 16553 chunks`. Full corpus June to November (`configs/rag_full.yaml`): `index 71b41070a013: 101237 documents, 109216 chunks, embedded in 6999.7 s`. Chunks of 800 characters (100 overlap), `intfloat/multilingual-e5-small` on CPU, PostgreSQL 16 + pgvector (`pgvector/pgvector:pg16`). LLM: Claude Haiku 5.5 through the Anthropic API (provider, model and address in the config; Ollama works through the same client).
+
+**LLM vs Lab 2 baseline** (same label and test month; fixed sample of 1,000 posts with all 95 marked ads; TF-IDF scored on the same rows):
+
+| Model | Prompt | PR-AUC | Precision | Recall | F1 | p95, s | Cost, USD |
+|---|---|---|---|---|---|---|---|
+| LLM zero-shot | `classify_v1.md` | 0.831 | 0.294 | 0.958 | 0.450 | 2.77 | 0.13 |
+| LLM zero-shot | `classify_v2.md` | 0.863 | 0.722 | **0.958** | **0.824** | 2.15 | 0.13 |
+| LLM few-shot | `classify_v2.md` | 0.861 | 0.664 | **0.958** | 0.784 | 2.32 | 0.20 |
+| TF-IDF + LR | none | **0.963** | **0.970** | 0.684 | 0.802 | - | 0 |
+
+**Hand-labelled `dzhynsa` set** (447 unmarked posts labelled by the owner: 152 commercial, 56 political, 239 not paid; `python -m tse_dzhynsa_bot.gold_eval [--prompt prompts/classify_v3.md]`):
+
+| Model | Recall commercial | Recall political | False flags | Precision | PR-AUC |
+|---|---|---|---|---|---|
+| TF-IDF + LR | 0.37 | 0.04 | **0.03** | **0.88** | 0.81 |
+| LLM, `classify_v2.md` | **0.97** | 0.12 | 0.14 | 0.82 | 0.88 |
+| LLM, `classify_v3.md` | 0.96 | **0.36** | 0.14 | 0.83 | **0.92** |
+
+**Retrieval and answers, `top_k` sweep** (44 questions, November index):
+
+| `top_k` | Hit rate | MRR | Answer score (1-5, LLM judge) | Answer p95, s |
+|---|---|---|---|---|
+| 3 | 0.545 | 0.473 | 3.82 | 4.0 |
+| 5 | 0.614 | 0.489 | 3.77 | 4.8 |
+| 10 | 0.659 | 0.496 | 3.89 | 4.8 |
+
+On the full corpus (101k posts) hit@10 drops to 0.545 and MRR to 0.332. Interpretation, latency and cost (local model vs API): `docs/design.md` 6.3, 6.7, 7.2.

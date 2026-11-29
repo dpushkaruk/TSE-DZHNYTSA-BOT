@@ -118,6 +118,7 @@ def classify(sample: pd.DataFrame, client, prompt, bank, k: int):
                 "label_ad": post.label_ad,
                 "is_ad": int(is_ad),
                 "p": min(max(p, 0.0), 1.0),
+                "type": str(out.get("type", "commercial" if is_ad else "none")),
                 "parsed": int(bool(out)),
                 "reason": out.get("reason", reply.text[:200]),
                 "latency_s": round(reply.latency_s, 3),
