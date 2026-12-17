@@ -1,0 +1,34 @@
+# Drift job: every 5 minutes, Evidently on the last WINDOW_MINUTES of the request log
+# vs the champion's reference sample; numbers to the Pushgateway (design.md 6.6).
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: drift, namespace: dzhynsa}
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 240
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: drift
+              image: dzhynsa-ml:IMAGE_TAG
+              imagePullPolicy: Never
+              command: [python, -m, tse_dzhynsa_bot.drift_job]
+              envFrom: [{configMapRef: {name: ml-config}}]
+              env:
+                - {name: PUSHGATEWAY_URL, value: "pushgateway:9091"}
+                - {name: WINDOW_MINUTES, value: "15"}
+                - {name: MIN_ROWS, value: "50"}
+              volumeMounts: [{name: monitoring, mountPath: /data}]
+              resources:
+                requests: {memory: 256Mi, cpu: 100m}
+                limits: {memory: 768Mi}
+          volumes:
+            - name: monitoring
+              persistentVolumeClaim: {claimName: monitoring-data}

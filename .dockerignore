@@ -1,0 +1,14 @@
+.git
+.venv
+data
+mlruns
+mlflow.db
+logs
+.repro
+.dvc/cache
+**/__pycache__
+.env
+.env.*
+!.env.example
+notebooks
+feature_repo/data

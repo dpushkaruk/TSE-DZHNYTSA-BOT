@@ -1,0 +1,55 @@
+# LLM service: thin container; the LLM is the API in configs/rag.yaml (ConfigMap
+# llm-config, created from the repo file by scripts/up.ps1), prompts from ConfigMap
+# llm-prompts, API key and warehouse URL from Secret dzhynsa-secrets. pgvector stays in
+# the docker-compose PostgreSQL on the laptop (host.minikube.internal).
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: llm, namespace: dzhynsa, labels: {app: llm}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: llm}}
+  template:
+    metadata: {labels: {app: llm}}
+    spec:
+      containers:
+        - name: llm
+          image: dzhynsa-llm:IMAGE_TAG
+          imagePullPolicy: Never
+          ports: [{containerPort: 8001}]
+          env:
+            - {name: RAG_CONFIG, value: /app/configs/rag.yaml}
+            - name: ANTHROPIC_API_KEY
+              valueFrom: {secretKeyRef: {name: dzhynsa-secrets, key: ANTHROPIC_API_KEY}}
+            - name: WAREHOUSE_URL
+              valueFrom: {secretKeyRef: {name: dzhynsa-secrets, key: WAREHOUSE_URL}}
+          volumeMounts:
+            - {name: config, mountPath: /app/configs/rag.yaml, subPath: rag.yaml}
+            - {name: prompts, mountPath: /app/prompts}
+          readinessProbe:  # 503 until config, prompts, API key and embedder are loaded
+            httpGet: {path: /health, port: 8001}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 2
+          startupProbe:  # importing onnxruntime + loading e5 is slow while the cluster starts
+            httpGet: {path: /livez, port: 8001}
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: {path: /livez, port: 8001}
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            requests: {memory: 384Mi, cpu: 100m}
+            limits: {memory: 2Gi}  # OOMKilled at 1Gi on Minikube (measured)
+      volumes:
+        - name: config
+          configMap: {name: llm-config}
+        - name: prompts
+          configMap: {name: llm-prompts}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: llm, namespace: dzhynsa, labels: {app: llm}}
+spec:
+  selector: {app: llm}
+  ports: [{name: http, port: 8001, targetPort: 8001}]

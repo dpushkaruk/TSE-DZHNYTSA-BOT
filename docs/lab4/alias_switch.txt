@@ -1,0 +1,11 @@
+﻿# 1. before: /health
+{"status":"ok","model":"dzhynsa-tfidf/1","alias":"champion","threshold":0.38999999999999996,"run_id":"ee9f5c01f92241fd92200dd33ac129a1","git_sha":"b634add"}
+# 2. register a second version (same image, no rebuild): uv run python -m tse_dzhynsa_bot.train --register
+registered dzhynsa-tfidf v2 as champion
+# 3. kubectl -n dzhynsa rollout restart deployment/ml
+deployment.apps/ml restarted
+# 4. after: /health and /predict
+{"status":"ok","model":"dzhynsa-tfidf/2","alias":"champion","threshold":0.38999999999999996,"run_id":"b15c4731b1584bc4a487c34ccd52de53","git_sha":"b634add"}
+{"verdict":"regular","p_ad":0.002622,"marked":false,"threshold":0.38999999999999996,"model":"dzhynsa-tfidf/2"}
+# 5. images used (unchanged tag)
+dzhynsa-ml:b634add

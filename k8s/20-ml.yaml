@@ -1,0 +1,69 @@
+# ML service: TF-IDF champion loaded from the registry by alias (models:/NAME@ALIAS).
+# Ready only when the model is loaded; every /predict is appended to the request log on
+# the monitoring-data PVC, which the drift CronJob reads as the current window.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: ml-config, namespace: dzhynsa}
+data:
+  MLFLOW_TRACKING_URI: http://mlflow:5000
+  MODEL_NAME: dzhynsa-tfidf
+  MODEL_ALIAS: champion
+  REQUEST_LOG: /data/requests/requests.jsonl
+  REPORT_DIR: /data/reports
+  MLFLOW_ENABLE_PROXY_MULTIPART_DOWNLOAD: "false"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: monitoring-data, namespace: dzhynsa}
+spec:
+  accessModes: [ReadWriteOnce]  # one Minikube node: the ML pod and the CronJob share it
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ml, namespace: dzhynsa, labels: {app: ml}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: ml}}
+  template:
+    metadata: {labels: {app: ml}}
+    spec:
+      containers:
+        - name: ml
+          image: dzhynsa-ml:IMAGE_TAG
+          imagePullPolicy: Never
+          ports: [{containerPort: 8000}]
+          envFrom: [{configMapRef: {name: ml-config}}]
+          volumeMounts: [{name: monitoring, mountPath: /data}]
+          readinessProbe:  # 503 until models:/NAME@ALIAS is loaded
+            httpGet: {path: /health, port: 8000}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:  # process only: a missing model must not restart-loop the pod
+            httpGet: {path: /livez, port: 8000}
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests: {memory: 384Mi, cpu: 100m}
+            limits: {memory: 1Gi}
+      volumes:
+        - name: monitoring
+          persistentVolumeClaim: {claimName: monitoring-data}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ml, namespace: dzhynsa, labels: {app: ml}}
+spec:
+  selector: {app: ml}
+  ports: [{name: http, port: 8000, targetPort: 8000}]
+---
+# The same pods for callers outside the cluster: Airflow (docker-compose) joins the
+# `minikube` Docker network and calls http://minikube:30800 (docker-compose.lab4.yml).
+apiVersion: v1
+kind: Service
+metadata: {name: ml-nodeport, namespace: dzhynsa, labels: {app: ml}}
+spec:
+  type: NodePort
+  selector: {app: ml}
+  ports: [{name: http, port: 8000, targetPort: 8000, nodePort: 30800}]

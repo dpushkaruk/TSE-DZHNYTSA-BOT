@@ -1,0 +1,26 @@
+# Drift injection, 2026-12-16 (times UTC; Kyiv = UTC+2)
+# ML service behind kubectl -n dzhynsa port-forward svc/ml 8080:8000; drift CronJob */5, WINDOW_MINUTES=15, MIN_ROWS=50
+
+## 1. clean baseline: 300 held-out October posts, unchanged
+$ uv run python scripts/replay.py --n 300
+{"sent_at": "2026-12-16T21:02:39Z", "rows": 300, "shift": "none", "shift_frac": 0.0, "shifted_rows": 0, "verdicts": {"regular": 298, "ad": 2}, "errors": 0, "seconds": 14.2}
+
+$ kubectl -n dzhynsa logs job/drift-29957585      # 21:05, window = clean rows only
+window 302 rows; drift share 0.22; scores {'n_links': 0.090, 'has_invite_link': 0.023, 'has_promo_code': 0.016, 'has_phone': 0.040, 'text_len': 0.137, 'is_forward': 0.004, 'hour_of_day': 0.056, 'channel_ad_rate_30d': 0.168, 'p_ad': 0.049}
+
+## 2. shifted batch: 300 other October posts, 30 % of them (90 rows) with a hidden-promo block appended
+##    ("new vocabulary": discount + promo code + shop link + t.me invite link => n_links +2, has_promo_code, has_invite_link)
+$ uv run python scripts/replay.py --n 300 --shift-frac 0.3 --seed 1
+{"sent_at": "2026-12-16T21:06:44Z", "rows": 300, "shift": "hidden-promo block appended to text (+2 links, promo code, invite link)", "shift_frac": 0.3, "shifted_rows": 90, "verdicts": {"regular": 298, "dzhynsa": 2}, "errors": 0, "seconds": 13.7}
+
+$ kubectl -n dzhynsa logs job/drift-29957590      # 21:10, window = clean + shifted (15 % of rows shifted)
+window 602 rows; drift share 0.33; scores {'n_links': 0.212, 'has_promo_code': 0.229, 'channel_ad_rate_30d': 0.184, 'p_ad': 0.079, ...}
+
+$ kubectl -n dzhynsa logs job/drift-29957600      # 21:20, clean rows aged out, window = shifted batch only
+window 300 rows; drift share 0.44; scores {'n_links': 0.423, 'has_invite_link': 0.045, 'has_promo_code': 0.337, 'has_phone': 0.040, 'text_len': 0.080, 'is_forward': 0.004, 'hour_of_day': 0.082, 'channel_ad_rate_30d': 0.200, 'p_ad': 0.152}
+
+## 3. Prometheus: alert firing (rule DzhynsaInputDrift: max(dzhynsa_drift_score{feature="n_links"}) > 0.3)
+{"labels":{"alertname":"DzhynsaInputDrift","feature":"n_links","severity":"warning"},
+ "annotations":{"summary":"Input drift on n_links: 0.42 > 0.3"},
+ "state":"firing","activeAt":"2026-12-16T21:20:30Z","value":"0.4226"}
+# Alertmanager -> Telegram bot -> owner's private chat: docs/screenshots/lab4_telegram_alert.png

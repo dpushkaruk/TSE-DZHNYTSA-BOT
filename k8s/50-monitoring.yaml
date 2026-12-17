@@ -1,0 +1,149 @@
+# Prometheus (scrapes /metrics of both services + the Pushgateway, evaluates the alert
+# rules in monitoring/alerts.yml), Pushgateway (drift job numbers), Alertmanager
+# (routes to Telegram; its config is a Secret rendered by scripts/up.ps1), Grafana
+# (dashboard provisioned from monitoring/dashboard.json).
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: pushgateway, namespace: dzhynsa, labels: {app: pushgateway}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: pushgateway}}
+  template:
+    metadata: {labels: {app: pushgateway}}
+    spec:
+      containers:
+        - name: pushgateway
+          image: prom/pushgateway:v1.11.1
+          ports: [{containerPort: 9091}]
+          readinessProbe: {httpGet: {path: /-/ready, port: 9091}, periodSeconds: 10}
+          livenessProbe: {httpGet: {path: /-/healthy, port: 9091}, periodSeconds: 30}
+          resources: {requests: {memory: 32Mi}, limits: {memory: 128Mi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: pushgateway, namespace: dzhynsa}
+spec:
+  selector: {app: pushgateway}
+  ports: [{port: 9091, targetPort: 9091}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: prometheus, namespace: dzhynsa, labels: {app: prometheus}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: prometheus}}
+  template:
+    metadata: {labels: {app: prometheus}}
+    spec:
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.5.0
+          args: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.retention.time=7d,
+                 --web.enable-lifecycle]
+          ports: [{containerPort: 9090}]
+          volumeMounts: [{name: config, mountPath: /etc/prometheus}]
+          readinessProbe: {httpGet: {path: /-/ready, port: 9090}, periodSeconds: 10}
+          livenessProbe: {httpGet: {path: /-/healthy, port: 9090}, periodSeconds: 30}
+          resources: {requests: {memory: 128Mi}, limits: {memory: 512Mi}}
+      volumes:
+        - name: config
+          configMap: {name: prometheus-config}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: prometheus, namespace: dzhynsa}
+spec:
+  selector: {app: prometheus}
+  ports: [{port: 9090, targetPort: 9090}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: alertmanager, namespace: dzhynsa, labels: {app: alertmanager}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: alertmanager}}
+  template:
+    metadata: {labels: {app: alertmanager}}
+    spec:
+      containers:
+        - name: alertmanager
+          image: prom/alertmanager:v0.28.1
+          args: [--config.file=/etc/alertmanager/alertmanager.yml]
+          ports: [{containerPort: 9093}]
+          volumeMounts: [{name: config, mountPath: /etc/alertmanager}]
+          readinessProbe: {httpGet: {path: /-/ready, port: 9093}, periodSeconds: 10}
+          livenessProbe: {httpGet: {path: /-/healthy, port: 9093}, periodSeconds: 30}
+          resources: {requests: {memory: 32Mi}, limits: {memory: 128Mi}}
+      volumes:
+        - name: config
+          secret: {secretName: alertmanager-config}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: alertmanager, namespace: dzhynsa}
+spec:
+  selector: {app: alertmanager}
+  ports: [{port: 9093, targetPort: 9093}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: grafana, namespace: dzhynsa, labels: {app: grafana}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: grafana}}
+  template:
+    metadata: {labels: {app: grafana}}
+    spec:
+      containers:
+        - name: grafana
+          image: grafana/grafana:12.1.0
+          ports: [{containerPort: 3000}]
+          env:
+            - {name: GF_AUTH_ANONYMOUS_ENABLED, value: "true"}
+            - {name: GF_AUTH_ANONYMOUS_ORG_ROLE, value: Viewer}
+            - {name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH, value: /var/lib/grafana/dashboards/dzhynsa.json}
+          volumeMounts:
+            - {name: datasources, mountPath: /etc/grafana/provisioning/datasources}
+            - {name: providers, mountPath: /etc/grafana/provisioning/dashboards}
+            - {name: dashboards, mountPath: /var/lib/grafana/dashboards}
+          readinessProbe: {httpGet: {path: /api/health, port: 3000}, periodSeconds: 10}
+          livenessProbe: {httpGet: {path: /api/health, port: 3000}, initialDelaySeconds: 30, periodSeconds: 30}
+          resources: {requests: {memory: 96Mi}, limits: {memory: 384Mi}}
+      volumes:
+        - name: datasources
+          configMap: {name: grafana-datasources}
+        - name: providers
+          configMap: {name: grafana-providers}
+        - name: dashboards
+          configMap: {name: grafana-dashboards}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: grafana, namespace: dzhynsa}
+spec:
+  selector: {app: grafana}
+  ports: [{port: 3000, targetPort: 3000}]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: grafana-datasources, namespace: dzhynsa}
+data:
+  prometheus.yml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        url: http://prometheus:9090
+        isDefault: true
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: grafana-providers, namespace: dzhynsa}
+data:
+  dzhynsa.yml: |
+    apiVersion: 1
+    providers:
+      - name: dzhynsa
+        type: file
+        options: {path: /var/lib/grafana/dashboards}

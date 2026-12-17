@@ -1,0 +1,55 @@
+# MLflow tracking server + model registry inside the cluster (design.md 6.1).
+# sqlite backend and artifacts on one PVC; --serve-artifacts so clients (the ML pod,
+# train.py on the laptop through a port-forward) read and write artifacts over HTTP.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: mlflow-data, namespace: dzhynsa}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 2Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: mlflow, namespace: dzhynsa, labels: {app: mlflow}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}  # one writer on the sqlite file
+  selector: {matchLabels: {app: mlflow}}
+  template:
+    metadata: {labels: {app: mlflow}}
+    spec:
+      containers:
+        - name: mlflow
+          image: dzhynsa-mlflow:IMAGE_TAG
+          imagePullPolicy: Never  # built inside Minikube by scripts/up.ps1
+          command: [mlflow, server, --host, 0.0.0.0, --port, "5000", --workers, "1",
+                    --allowed-hosts, "*",
+                    --backend-store-uri, "sqlite:////mlflow/mlflow.db",
+                    --artifacts-destination, /mlflow/artifacts, --serve-artifacts]
+          ports: [{containerPort: 5000}]
+          volumeMounts: [{name: data, mountPath: /mlflow}]
+          readinessProbe:
+            httpGet: {path: /health, port: 5000}
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          startupProbe:  # cold start on 2 CPUs next to the other pods takes minutes
+            httpGet: {path: /health, port: 5000}
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: {path: /health, port: 5000}
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            requests: {memory: 384Mi, cpu: 100m}
+            limits: {memory: 2Gi}  # OOMKilled at 1Gi on Minikube (measured)
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: mlflow-data}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: mlflow, namespace: dzhynsa}
+spec:
+  selector: {app: mlflow}
+  ports: [{port: 5000, targetPort: 5000}]

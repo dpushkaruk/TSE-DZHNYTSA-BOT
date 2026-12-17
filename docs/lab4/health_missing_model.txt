@@ -1,0 +1,10 @@
+﻿# Readiness with the model missing (kubectl set env deploy/ml MODEL_ALIAS=missing)
+$ kubectl -n dzhynsa get pods -l app=ml
+NAME                  READY   STATUS    RESTARTS   AGE
+ml-5d5978599c-4rc9m   0/1     Running   0          41s     <- new pod, alias "missing"
+ml-75b459968f-tj6g5   1/1     Running   0          18m     <- old pod keeps serving
+$ kubectl -n dzhynsa exec ml-5d5978599c-4rc9m -- curl localhost:8000/health
+503 {"status":"not_ready","model":"dzhynsa-tfidf@missing","error":"RestException: INVALID_PARAMETER_VALUE: Registered model alias missing not found.","git_sha":"b634add"}
+$ kubectl -n dzhynsa get endpoints ml
+NAME   ENDPOINTS         AGE
+ml     10.244.0.3:8000   19m                               <- only the ready pod gets traffic

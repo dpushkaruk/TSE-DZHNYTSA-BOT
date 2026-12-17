@@ -120,6 +120,21 @@ def pick_threshold(y: np.ndarray, p: np.ndarray, min_precision: float) -> float:
     return best[0]
 
 
+def log_reference(model: Pipeline, train: pd.DataFrame, n: int = 5000) -> None:
+    """Reference window for the Lab 4 drift job: a sample of the training rows with the
+    model's own P(ad), logged next to the model (artifact reference/reference.parquet)."""
+    import tempfile
+
+    ref = train.sample(min(n, len(train)), random_state=0)
+    out = ref[FEATURE_COLUMNS].astype(float).copy()
+    out["p_ad"] = model.predict_proba(ref)[:, 1]
+    out["marked"] = ref["label_ad"].astype(int).to_numpy()
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "reference.parquet"
+        out.reset_index(drop=True).to_parquet(path, index=False)
+        mlflow.log_artifact(str(path), "reference")
+
+
 def scores(y, pred, prob=None) -> dict:
     return {
         "pr_auc": float(average_precision_score(y, pred if prob is None else prob)),
@@ -175,6 +190,7 @@ def main() -> None:
         model_scores = scores(test["label_ad"], prob >= thr, prob)
         mlflow.log_params({k: str(v) for k, v in PARAMS.items()} | sizes | {"threshold": thr})
         mlflow.log_metrics({f"test_{k}": v for k, v in model_scores.items()} | ad_share)
+        log_reference(model, parts["train"])
         info = mlflow.sklearn.log_model(
             model,
             name="model",

@@ -147,6 +147,8 @@ Training and the DAG call the same `features.py`. Feast (`feature_repo/`) sits o
 
 The owner reviews the weekly top-20 (answers become labels), acts on alerts (retrain, change threshold, replace a channel), approves promotion by moving the MLflow alias, and can override any prediction (`source=manual`).
 
+**Since Lab 4.** Alerts go from Alertmanager to the owner's private Telegram chat through the project bot (`@dzhynsa_bot`); the owner is the only on-call person. First ten minutes after a drift alert: open the Grafana dashboard and see which feature moved and whether P(ad) moved with it; open the newest Evidently report (`/data/reports` on the `monitoring-data` volume); look at the posts of the window (`requests.jsonl`) for a new format, a new promo block or a new channel. A real shift in the posts → retrain on fresh data (`train.py --register` registers a candidate). Promotion is always the owner's decision: `scripts/promote.py --version N` moves `@champion`, then `kubectl rollout restart deployment/ml` (or wait ≤ 60 s for the reload). Nothing promotes itself; the stretch path (alert → automatic retrain) is not built.
+
 ## 6 Implementation
 
 ### 6.1 High-level design
@@ -157,7 +159,13 @@ The diagrams use the component names of 6.2. Orange marks on the data flow: vers
 
 ![Data flow](diagrams/data-flow.svg)
 
-![Deployment](diagrams/deployment.svg)
+Lab 4: the real cluster topology (replaces the first-draft deployment diagram) and the drift-to-alert loop. What runs where: `k8s/`, brought up by `scripts/up.ps1`.
+
+![Minikube topology](diagrams/k8s-topology.svg)
+
+![Drift loop](diagrams/drift-loop.svg)
+
+The Lab 1 first draft is kept for comparison: [diagrams/deployment.svg](diagrams/deployment.svg). What changed: the scorer became two services (`ml` with the TF-IDF champion, `llm` as a thin client of the Claude API), MLflow moved into the cluster (sqlite on a PVC instead of PostgreSQL + MinIO), and Evidently runs as a CronJob every 5 minutes instead of a weekly DAG.
 
 Retrieval and LLM (Lab 3): the index path builds `rag_chunks` from `posts_clean`; the query path embeds the question with the same model, finds the `top_k` chunks, and Claude Haiku answers from them with citations; the judge and every metric land in MLflow.
 
@@ -175,14 +183,16 @@ Retrieval and LLM (Lab 3): the index path builds `rag_chunks` from `posts_clean`
 | MLflow | 3.16.1, backend PostgreSQL, artifacts MinIO `s3://mlflow` (proxied by the server) | runs, metrics, registry (`dzhynsa-tfidf@champion`) | Lab 2 | SageMaker with MLflow |
 | Embeddings | `intfloat/multilingual-e5-small`, ONNX + onnxruntime on CPU | index and query vectors | Lab 3 | SageMaker endpoint |
 | LLM API | Claude Haiku 5.5 through the Anthropic API; provider, model and address in `configs/rag.yaml`; Ollama `qwen3:4b-instruct` stays as a local fallback | LLM classifier and answers (Lab 3), agent's LLM (Lab 5) | Lab 3 | Amazon Bedrock (Claude) |
-| scorer | FastAPI image | `/score`, `/search`, `/stats` | Lab 2 task, Lab 4 service | EKS + ECR |
-| Evidently | in `monitor_weekly` | drift report | Lab 4 | SageMaker Model Monitor |
-| Prometheus, Grafana | Prometheus, Grafana | metrics, dashboards, alert rules | Lab 4 | CloudWatch |
-| Registry | Minikube built-in | `scorer` image by commit | Lab 4 | Amazon ECR |
-| Alerts | Telegram via Grafana | alerts and the weekly review list | Lab 4 | Amazon SNS |
+| ML service `ml` | FastAPI, image `dzhynsa-ml:<commit>` (python 3.12-slim, mlflow-skinny, scikit-learn) | `/predict`, `/health`, `/livez`, `/metrics`; loads `models:/dzhynsa-tfidf@champion`; logs every request | Lab 4 | EKS + ECR |
+| LLM service `llm` | FastAPI, image `dzhynsa-llm:<commit>` (onnxruntime, e5 baked in) | `/ask`, `/retrieve`, `/classify`, `/health`; config `configs/rag.yaml` + `prompts/` from ConfigMaps | Lab 4 | EKS + Bedrock |
+| MLflow in the cluster | 3.16.1 (`docker/mlflow.Dockerfile`, cryptography 46.0.5), `--workers 1`, sqlite + artifacts on PVC `mlflow-data` | registry the `ml` pod reads by cluster DNS `http://mlflow:5000` | Lab 4 | SageMaker with MLflow |
+| Evidently | 0.7.23, CronJob `drift` (`*/5`) in the `ml` image | input and prediction drift, last 15 min vs the champion's reference sample | Lab 4 | SageMaker Model Monitor |
+| Prometheus, Pushgateway, Grafana | v3.5.0, v1.11.1, 12.1.0 | metrics, alert rules (`k8s/monitoring/alerts.yml`), dashboard (`k8s/monitoring/dashboard.json`) | Lab 4 | CloudWatch |
+| Alertmanager | v0.28.1 | routes alerts to Telegram (config rendered from `.env` into a Secret) | Lab 4 | Amazon SNS |
+| Image registry | Minikube's Docker daemon (`minikube docker-env`), tag = `git rev-parse --short HEAD` | images by commit, `imagePullPolicy: Never` | Lab 4 | Amazon ECR |
 | Agent | Telegram bot, Claude Haiku with tool calling | builds and sends the digest using `/score`, `/search`, `/stats` | Lab 5 | Bedrock + EC2 |
 
-Cluster: Minikube 1.33.1 (Kubernetes 1.30.0, 4 GB) ≈ Amazon EKS; only `scorer` and monitoring run in it, the rest in Docker Compose (`make up`: postgres, minio, mlflow, airflow). Tooling: uv, ruff, pre-commit, GitHub Actions.
+Cluster: Minikube 1.33.1 (Kubernetes 1.30.0, docker driver, 4 GB, 2 CPU) ≈ Amazon EKS, namespace `dzhynsa`: `ml`, `llm`, `mlflow`, the drift CronJob and the monitoring stack. PostgreSQL + pgvector and MinIO stay in Docker Compose (reached as `host.minikube.internal`), the LLM is the Anthropic API. Tooling: uv, ruff, pre-commit, GitHub Actions.
 
 ### 6.3 Performance
 
@@ -210,6 +220,16 @@ Indexing on the laptop CPU: November (16,553 chunks) ≈ 25 min; June to Novembe
 
 **Local model vs API.** The same calls on the laptop CPU with `qwen3:4b-instruct` in Ollama: prompt 33.6 tokens/s, generation 14.6 tokens/s, 25-30 s per post, cold start 183 s (the `qwen3:4b` thinking variant took ~80 s per post). The 1,000-post sample would take ~8 h and block the laptop; through the API it took 20-25 min. That decided Lab 3; the client takes either provider from the config, so a GPU server with vLLM or Ollama can replace the API without code changes.
 
+**Serving, measured on Minikube (Lab 4).** Laptop CPU, 4 GB Minikube, 300-request replays through `kubectl port-forward`; numbers from the services' own `/metrics` histograms and the replay log, details in 7.3.
+
+| Path | p50 | p95 | Note |
+|---|---|---|---|
+| `ml` `/predict` (server side) | 19-25 ms | 33-93 ms | first number: warm run; second: right after a cold start of the cluster |
+| `ml` `/predict` (client, through port-forward) | ≈ 48-64 ms per request | | 300 requests in 14-19 s, one at a time |
+| `llm` `/classify` (Claude Haiku 5.5) | 2.2 s | ≈ 4.1 s | 10 calls; ≈ 1,060 tokens in, 350 out, $0.00028 per call |
+
+Both stay inside the budgets of section 4 (`/score` p95 ≤ 1 s; ≤ 20 s with the LLM): `ml` with a wide margin, the LLM path at about 4 s, which is why it stays off the per-post path except for the cascade.
+
 Monthly training: TF-IDF in minutes on CPU; XLM-R on a subsample ≤ 1 h on the Kaggle T4 GPU (Assumption, measured in Lab 2); the training Parquet is uploaded as a private Kaggle dataset named by its DVC version, and `make import-xlmr` logs the notebook's model and metrics into the local MLflow with that data version and the commit.
 
 ### 6.4 Security
@@ -232,17 +252,28 @@ Monthly training: TF-IDF in minutes on CPU; XLM-R on a subsample ≤ 1 h on the 
 
 ### 6.6 Monitoring and alarms
 
-Logged per post: `post_id`, channel, date, has_mark, P(`ad`), class, `model_version`, LLM reason.
+Where the requests come from: every day the Airflow DAG `ingest_daily` sends each new post through `POST /predict` (task `serve`, after the quality gate), and `scripts/replay.py` adds the injected-shift demo. On the laptop Airflow runs only for that batch (`scripts/ingest.ps1`, a daily Windows task at 09:00) because Airflow and Minikube together do not fit in its memory; on AWS both would stay up (MWAA + EKS).
 
-| # | Check | Metric | Alert when | Action |
+Logged per request by the `ml` service (`/data/requests/requests.jsonl` on PVC `monitoring-data`): time, channel, post id, the 8 model features, P(`ad`), verdict, mark, model version. This log is the current window; nothing else writes to it.
+
+**What runs, how often, where it goes**
+
+| What | Schedule | Metric | Alert when | Channel |
 |---|---|---|---|---|
-| 1 | System works | DAG status, newest scored post, `scorer` errors and p95 | DAG failed or late; no posts from yesterday; errors > 1 % | rerun or roll back |
-| 2 | Data is sane | quality gate + marked ads per channel | a check fails; a channel's marked-ad count changes > 2× | fix source or drop the channel |
-| 3 | Model still recognises ads | recall and PR-AUC on the week's marked ads | recall < 0.70 or PR-AUC < 0.80 | retrain, owner approves |
-| 4 | `dzhynsa` flags are useful | precision@20 from the review | < 40 % two weeks in a row | raise threshold or retrain |
-| 5 | Prediction drift | share of posts predicted as ads vs previous 4 weeks (Evidently) | change > 2× | check examples |
+| Drift job (K8s CronJob `drift`, Evidently `DataDriftPreset`) | every 5 min | per column of the last 15 min (≥ 50 rows) vs the champion's reference sample (`reference/reference.parquet` logged by `train.py` with the model, so the reference always matches the served version): Wasserstein distance (normed) for numeric columns, Jensen-Shannon for binary ones; share of drifted columns; dzhynsa share window vs reference | `DzhynsaInputDrift`: `dzhynsa_drift_score{feature="n_links"}` > 0.3 | Telegram |
+| Prediction drift | same job | Wasserstein distance on P(`ad`) | `DzhynsaPredictionDrift`: > 0.5 | Telegram |
+| Window freshness | Prometheus rule, evaluated every 15 s | `time() - dzhynsa_last_request_timestamp` (newest row in the log, pushed by the job) | `DzhynsaWindowStale`: > 26 h for 10 min (the window is fed once a day by the DAG), which also fires when the log is empty | Telegram |
+| Job runs | Prometheus | `dzhynsa_drift_job_last_run_timestamp` | `DzhynsaDriftJobStale`: no push for 15 min | Telegram |
+| Services | Prometheus scrapes `/metrics` of `ml` and `llm` every 15 s | requests by status, latency histogram, verdicts, loaded model version; LLM tokens and USD | `DzhynsaServiceDown`: `up == 0` for 10 min (a cold start takes several) | Telegram |
+| Quality (labels) | weekly, Lab 2-3 checks | recall and PR-AUC on the week's marked ads; precision@20 from the owner's review | recall < 0.70, PR-AUC < 0.80, precision@20 < 40 % two weeks in a row | owner review |
 
-Retraining: monthly, plus when check 3 or 5 fires.
+Receiver: the owner, private Telegram chat, through Alertmanager (`group_wait` 10 s, repeat every 4 h, resolved messages on). Dashboard: Grafana `dzhynsa` (drift per feature with the threshold line, P(ad) drift and dzhynsa share, ML requests and latency, LLM requests and USD/h, window size and freshness). What the owner does first: 5.5.
+
+**Why 0.3 on `n_links`.** The consumer is the owner's weekly review of `dzhynsa` suspects and, from Lab 5, the subscribers' digest: hidden ads mostly arrive as a promo block with links, so the number of links per post is the input whose shift most directly changes which posts get flagged. Clean October windows replayed against the reference scored 0.09 and 0.13 (Lab 1 estimate: 0.03-0.10), so 0.3 is more than twice the largest clean value: with a window every 5 minutes we accept at most about one false alarm a month, because each one costs the owner ten minutes of looking at the dashboard. A missed drift costs more slowly: the model keeps scoring a changed stream and the digest misses new hidden ads until the weekly review notices recall falling, a week later. The price of 0.3: a shift that touches only ~15 % of a window is not caught (the mixed window below scored 0.21); a shift in 30 % of a window is (0.42). We alert on the feature score, not on Evidently's share of drifted columns: our 30 % shift moved the share only to 0.44, below Evidently's default dataset threshold of 0.5, and the share also counts columns we do not care about. P(`ad`) drift has its own, higher threshold (0.5), because P(ad) moved only to 0.15 under this shift: on the consumer's side a promo block that does not change the score does not change the digest.
+
+**Injected shift (Lab 4).** `scripts/replay.py`: 300 held-out October posts unchanged, then 300 others of which 30 % (90 rows) get a hidden-promo block appended ("new vocabulary": discount with a promo code, a shop link, a `t.me` invite link → `n_links` +2, `has_promo_code` = 1, `has_invite_link` = 1). Result: clean window `n_links` 0.09; window with both batches 0.21; window with the shifted batch only 0.42 > 0.3 → `DzhynsaInputDrift` fired at 21:20 UTC and reached Telegram (README; `docs/lab4/drift_run.txt`).
+
+Retraining: monthly, plus on the owner's decision after a drift alert or a quality alert; automatic retraining on the alert is not built.
 
 ### 6.7 Cost
 
@@ -261,6 +292,8 @@ AWS on-demand list prices, us-east-1, 730 h/month (Assumption: re-check in the A
 **LLM: local vs API.** Measured cost of Lab 3: $0.13 per 1,000 classified posts (zero-shot), $0.20 with few-shot examples; all Lab 3 runs together ≈ $0.6. In production the cascade sends ~100 posts a day, ≈ $0.4 a month; even every post (~750 a day) would be ≈ $3 a month, and the Batch API halves that for the nightly run. A local model costs no money but ~8 h of laptop CPU per 1,000 posts (6.3) and cannot run while the laptop is off; a GPU instance for vLLM (g5.xlarge ≈ $730 a month on demand) is far above the API at this volume. Prices are list prices (Assumption: re-check before launch).
 
 
+
+**Serving in Lab 4.** Everything runs on the laptop in Minikube (4 GB, 2 CPU); the LLM is not in the cluster: the `llm` service calls the Claude API (Haiku 5.5) over HTTPS, at $0.00028 per `/classify` call measured (≈ 1,060 tokens in, 350 out) and $0 while idle. A vLLM container would need ~7 GB next to Minikube's 4 GB, more than this 16 GB laptop can give, and would run on CPU at 25-30 s per post (6.3); a GPU machine (g5.xlarge ≈ $1 per hour) is far above the API at ~100 calls a day. Memory measured in the cluster: `mlflow` 1.6 GiB (limit raised to 2 GiB after it was OOM-killed at 1 GiB), `llm` 0.9 GiB (same), `ml` 0.24 GiB, Prometheus, Grafana, Alertmanager and Pushgateway together 0.14 GiB. On AWS the same pods fit one EKS node t3.large (≈ $60 a month plus $73 for the EKS control plane); for one owner the EC2 t4g.medium row above stays the cheaper plan.
 
 ### 6.8 Integration points
 
@@ -288,6 +321,11 @@ AWS on-demand list prices, us-east-1, 730 h/month (Assumption: re-check in the A
 | Laptop off at night (travel) | Airflow `catchup`, Telethon resumes from the last id |
 | No local GPU; Kaggle quota or session limits | training on a subsample, checkpoints saved; DistilBERT multilingual as fallback; TF-IDF stays the fallback in serving |
 | LLM slow on CPU | only posts with P ≥ 0.2; Qwen3-1.7B if 4B is too slow |
+| Laptop memory: MLflow and the LLM service were OOM-killed at 1 GiB on Minikube | limits raised to 2 GiB (measured 1.6 and 0.9 GiB); `--workers 1` for MLflow; nothing else heavy in Docker during the demo |
+| Cold start of the cluster takes minutes; liveness probes killed slow pods | startup probes on `mlflow` and `llm`; `DzhynsaServiceDown` waits 10 min |
+| Drift alert on a stream that is simply new (season, a new channel) | threshold on one feature with a reason (6.6); reference = the champion's own training sample, refreshed with every retrain |
+| Empty or stale request log looks like "no drift" | freshness alert on the newest logged request, not on the job status |
+| sqlite registry on one PVC: a lost volume loses the registry | the in-cluster registry is a copy for serving; runs and the champion are reproducible from DVC + `make reproduce` |
 
 ## 7 Appendix
 
@@ -363,13 +401,24 @@ Run ids in the Lab 3 tables are the ids of the first runs; they were logged to a
 
 ### 7.3 Performance benchmarks
 
-Placeholder: Lab 4.
+Measured on 2026-12-16 on the laptop (CPU only), Minikube 1.33.1, 4 GB, 2 CPU.
+
+| What | Value | How |
+|---|---|---|
+| `scripts/up.ps1` from scratch (`minikube delete` first, no images) | 24 min: images 13 min (pip downloads, e5 model), MLflow up 3.5 min, first training + registration 4.5 min, readiness and smoke 0.3 min | `docs/lab4/up_clean.txt` |
+| `scripts/up.ps1` again on a running cluster | 35-65 s | same script |
+| `ml` `/predict` latency, server side | p50 19 ms, p95 33 ms (warm); p50 ≈ 25 ms, p95 ≈ 93 ms right after a cold start; mean 36 ms | `dzhynsa_request_latency_seconds` histogram, 300 requests each |
+| `ml` throughput, one client | ≈ 16-21 requests/s through port-forward | replay of 300 posts in 14-19 s |
+| `llm` `/classify` latency | p50 2.2 s, p95 ≈ 4.1 s, slowest 4.7 s | 10 calls, Claude Haiku 5.5 |
+| `llm` cost | $0.00028 per call (≈ 1,060 tokens in, 350 out) | response fields `tokens_in`, `tokens_out`, `cost_usd` |
+| Drift job | 4-14 s per run, every 5 min | `kubectl get jobs` |
+| Memory in the cluster | mlflow 1.6 GiB, llm 0.93 GiB, ml 0.24 GiB, grafana 87 MiB, prometheus 22 MiB, alertmanager 16 MiB, pushgateway 15 MiB | `docker stats` inside Minikube |
 
 ### 7.4 Milestones
 
 - **Lab 2:** Telethon backfill and daily DAG, DVC, quality gate, ad-mark labels, TF-IDF and XLM-R in MLflow.
 - **Lab 3:** pgvector index with e5 embeddings, Claude Haiku classifier and answers with versioned prompts, evaluation set, cost and latency (done; 7.2).
-- **Lab 4:** `scorer` on Minikube, Evidently, Prometheus/Grafana alerts, an injected drift that reaches the owner.
+- **Lab 4:** `ml` and `llm` services on Minikube with MLflow in the cluster, Evidently CronJob, Prometheus/Grafana, Alertmanager → Telegram, an injected drift that reached the owner (done; 6.6, 7.3).
 - **Lab 5:** Telegram bot agent (Claude Haiku with tool calling) that builds the `dzhynsa` digest from `/score`, `/search`, `/stats` and sends it to subscribers.
 
 ### AI usage

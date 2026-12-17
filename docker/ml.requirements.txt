@@ -1,0 +1,15 @@
+# ML service + drift job image (docker/ml.Dockerfile). Versions = uv.lock, so the pickled
+# model loads with the scikit-learn it was trained with; mlflow-skinny instead of the full
+# mlflow (no server, no UI) keeps the image small.
+mlflow-skinny==3.16.1
+scikit-learn==1.9.1
+scipy==1.18.1
+numpy==2.5.4
+pandas==2.3.3
+pyarrow==25.0.1
+cloudpickle==3.1.2
+pyyaml==6.0.2
+fastapi==0.162.0
+uvicorn==0.54.0
+prometheus-client==0.24.1
+evidently==0.7.23

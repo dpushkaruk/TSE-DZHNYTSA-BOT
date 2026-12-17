@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="560" viewBox="0 0 1400 560" font-family="Arial, Helvetica, sans-serif">
+<title>TSE_DZHYNSA_BOT: drift-to-alert loop (Lab 4)</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#495057"/></marker><marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e8590c"/></marker></defs>
+<rect width="1400" height="560" fill="#ffffff"/>
+<text x="700.0" y="34" font-size="20" font-weight="bold" fill="#212529" text-anchor="middle">TSE_DZHYNSA_BOT: drift-to-alert loop (Lab 4)</text>
+<rect x="40" y="80" width="210" height="120" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="145.0" y="118.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">Shifted batch</text>
+<text x="145.0" y="138.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">scripts/replay.py</text>
+<text x="145.0" y="155.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">300 October posts (held out),</text>
+<text x="145.0" y="172.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">30 %: promo block appended</text>
+<rect x="300" y="80" width="210" height="120" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="405.0" y="118.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">ML service</text>
+<text x="405.0" y="138.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">POST /predict</text>
+<text x="405.0" y="155.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">logs features, P(ad),</text>
+<text x="405.0" y="172.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">verdict, model, ts</text>
+<rect x="560" y="80" width="210" height="120" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="665.0" y="127.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">Current window</text>
+<text x="665.0" y="147.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">requests.jsonl on PVC</text>
+<text x="665.0" y="164.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">last 15 min, ≥ 50 rows</text>
+<rect x="820" y="80" width="230" height="280" rx="8" fill="#e7f5ff" stroke="#1c7ed6" stroke-width="1.5"/>
+<text x="935.0" y="171.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">Drift job</text>
+<text x="935.0" y="191.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">Evidently DataDriftPreset</text>
+<text x="935.0" y="208.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">K8s CronJob, */5 min</text>
+<text x="935.0" y="225.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">8 features + P(ad)</text>
+<text x="935.0" y="242.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle"></text>
+<text x="935.0" y="259.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">→ dzhynsa_drift_score</text>
+<text x="935.0" y="276.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">{feature} per column</text>
+<rect x="1100" y="80" width="260" height="120" rx="8" fill="#fff4e6" stroke="#e8590c" stroke-width="1.5"/>
+<text x="1230.0" y="118.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">Prometheus</text>
+<text x="1230.0" y="138.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">dzhynsa_drift_score{n_links}</text>
+<text x="1230.0" y="155.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">threshold &gt; 0.3</text>
+<text x="1230.0" y="172.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">(P(ad) &gt; 0.5)</text>
+<rect x="560" y="240" width="210" height="120" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="665.0" y="278.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">Reference window</text>
+<text x="665.0" y="298.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">reference.parquet of the</text>
+<text x="665.0" y="315.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">champion's training run</text>
+<text x="665.0" y="332.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">(its data_version tag)</text>
+<rect x="1100" y="240" width="260" height="120" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="1230.0" y="278.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">Alertmanager</text>
+<text x="1230.0" y="298.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">route: telegram</text>
+<text x="1230.0" y="315.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">group_wait 10 s</text>
+<text x="1230.0" y="332.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">repeat 4 h</text>
+<rect x="1100" y="400" width="260" height="110" rx="8" fill="#fff4e6" stroke="#e8590c" stroke-width="1.5"/>
+<text x="1230.0" y="442.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">On-call human</text>
+<text x="1230.0" y="462.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">Telegram, owner's chat</text>
+<text x="1230.0" y="479.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">(project owner)</text>
+<rect x="300" y="400" width="210" height="110" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="405.0" y="442.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">Model registry</text>
+<text x="405.0" y="462.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">scripts/promote.py</text>
+<text x="405.0" y="479.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">moves @champion</text>
+<rect x="560" y="400" width="210" height="110" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="665.0" y="442.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">Retrain or roll back</text>
+<text x="665.0" y="462.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">stretch goal:</text>
+<text x="665.0" y="479.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">not built in Lab 4</text>
+<path d="M250,140 L300,140" fill="none" stroke="#495057" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="251.2" y="120" width="47.599999999999994" height="16" fill="#ffffff"/>
+<text x="275" y="132" font-size="12" font-weight="normal" fill="#495057" text-anchor="middle">replay</text>
+<path d="M510,140 L560,140" fill="none" stroke="#495057" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="521.1" y="120" width="27.799999999999997" height="16" fill="#ffffff"/>
+<text x="535" y="132" font-size="12" font-weight="normal" fill="#495057" text-anchor="middle">log</text>
+<path d="M770,140 L820,140" fill="none" stroke="#495057" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M770,300 L820,300" fill="none" stroke="#495057" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M1050,140 L1100,140" fill="none" stroke="#e8590c" stroke-width="1.6" marker-end="url(#o)"/>
+<rect x="1057.8" y="120" width="34.4" height="16" fill="#ffffff"/>
+<text x="1075" y="132" font-size="12" font-weight="normal" fill="#e8590c" text-anchor="middle">push</text>
+<path d="M1230,200 L1230,240" fill="none" stroke="#e8590c" stroke-width="1.6" marker-end="url(#o)"/>
+<path d="M1230,360 L1230,400" fill="none" stroke="#e8590c" stroke-width="1.6" marker-end="url(#o)"/>
+<rect x="1236.2" y="373" width="47.599999999999994" height="16" fill="#ffffff"/>
+<text x="1260" y="385" font-size="12" font-weight="normal" fill="#e8590c" text-anchor="middle">notify</text>
+<path d="M405,400 L405,200" fill="none" stroke="#495057" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="403.1" y="288" width="93.8" height="16" fill="#ffffff"/>
+<text x="450" y="300" font-size="12" font-weight="normal" fill="#495057" text-anchor="middle">load by alias</text>
+<path d="M1100,455 L770,455" fill="none" stroke="#495057" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<rect x="907.9" y="435" width="54.199999999999996" height="16" fill="#ffffff"/>
+<text x="935" y="447" font-size="12" font-weight="normal" fill="#495057" text-anchor="middle">decides</text>
+<path d="M560,455 L510,455" fill="none" stroke="#495057" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<text x="700.0" y="542" font-size="12" font-weight="normal" fill="#495057" text-anchor="middle">A shift we made, a score that crosses 0.3, a person who hears it. Promotion stays a manual registry operation (5.5).</text>
+</svg>

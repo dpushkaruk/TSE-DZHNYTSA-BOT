@@ -1,0 +1,40 @@
+# Alert rules (design.md 6.6). Thresholds are decisions, justified in 6.6:
+# - input drift: Evidently's distance on n_links (links per post: the clearest sign of a
+#   promo block), alert above 0.3 = well above the 0.03-0.10 seen between clean windows
+# - prediction drift: distance on p_ad above 0.5
+# - freshness: the request log is the current window, fed once a day by the Airflow DAG
+#   (task serve); no new rows for 26 h = a daily batch was missed and the drift numbers
+#   describe old traffic (a green job is not a fresh table)
+groups:
+  - name: dzhynsa
+    rules:
+      - alert: DzhynsaInputDrift
+        expr: max by (feature) (dzhynsa_drift_score{feature="n_links"}) > 0.3
+        labels: {severity: warning}
+        annotations:
+          summary: "Input drift on {{ $labels.feature }}: {{ $value | printf \"%.2f\" }} > 0.3"
+          runbook: "docs/design.md 6.6: check the replay/ingest batch, open the Evidently report in /data/reports"
+      - alert: DzhynsaPredictionDrift
+        expr: max(dzhynsa_drift_score{feature="p_ad"}) > 0.5
+        labels: {severity: warning}
+        annotations:
+          summary: "Prediction drift (P(ad)): {{ $value | printf \"%.2f\" }} > 0.5"
+          runbook: "docs/design.md 6.6: compare dzhynsa share with the reference on the dashboard"
+      - alert: DzhynsaWindowStale
+        expr: time() - max(dzhynsa_last_request_timestamp) > 26 * 3600
+        for: 10m
+        labels: {severity: info}
+        annotations:
+          summary: "No new requests in the ML service log for {{ $value | humanizeDuration }}"
+      - alert: DzhynsaDriftJobStale
+        expr: time() - max(dzhynsa_drift_job_last_run_timestamp) > 900
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Drift CronJob has not pushed for 15 min"
+      - alert: DzhynsaServiceDown
+        expr: up{job=~"ml|llm"} == 0
+        for: 10m  # a cold start on Minikube (mlflow, then the champion) takes several minutes
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.job }} service is down or not scraped"

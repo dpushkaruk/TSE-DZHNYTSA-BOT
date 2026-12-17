@@ -1,0 +1,13 @@
+# Lab 4 overlay (scripts/up.ps1): Airflow joins Minikube's Docker network so the daily
+# DAG can send each post to the ML service in the cluster (NodePort 30800); the
+# service's request log is the drift job's current window. Needs `minikube start` first.
+#   docker compose -f docker-compose.yml -f docker-compose.lab4.yml up -d airflow
+services:
+  airflow:
+    environment:
+      ML_SERVICE_URL: http://minikube:30800
+    networks: [default, minikube]
+
+networks:
+  minikube:
+    external: true

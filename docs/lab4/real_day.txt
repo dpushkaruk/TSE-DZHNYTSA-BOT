@@ -1,0 +1,14 @@
+# Real traffic: scripts\ingest.ps1 -Day 2026-12-15 / -Day 2026-12-16 (2026-12-17, Airflow up only for the run)
+# DAG ingest_daily, task serve -> http://minikube:30800/predict (NodePort of the ml Service)
+
+collect 2026-12-16: 744 posts from 13 channels   (oko_ua: SKIPPED, ChannelPrivateError)
+serve 2026-12-16: 530 posts -> http://minikube:30800/predict, verdicts {'regular': 520, 'ad': 8, 'dzhynsa': 2}
+  (first run: materialize failed, the Feast registry was empty -> `feast -c feature_repo apply`, failed tasks cleared, run green)
+
+run ingest__2026-12-15: success, all tasks green (collect ... quality_check, materialize, predict, serve)
+
+$ kubectl -n dzhynsa logs job/drift-29958680      # 15:20 UTC, window = the real day 2026-12-15
+window 478 rows; drift share 0.33; scores {'n_links': 0.070, 'has_invite_link': 0.001, 'has_promo_code': 0.020,
+  'has_phone': 0.002, 'text_len': 0.200, 'is_forward': 0.015, 'hour_of_day': 0.511, 'channel_ad_rate_30d': 0.220, 'p_ad': 0.039}
+# n_links 0.07 < 0.3: no alert. hour_of_day 0.51 is real: the warehouse shows the same hours (77 posts at 21:00 Kyiv),
+# one day's posting hours differ from the training months' - one reason the alert is on n_links, not on the share.

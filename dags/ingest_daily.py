@@ -188,6 +188,70 @@ def ingest_daily():
         with urllib.request.urlopen(req, timeout=900) as resp:
             print(f"predict: {json.loads(resp.read())}")
 
+    @task(retries=2, retry_delay=timedelta(minutes=2))
+    def serve() -> None:
+        """Lab 4: send every post of the day through the ML service on Minikube
+        (POST /predict). The service logs each request, so the day's real posts become
+        the drift job's current window. Skipped when ML_SERVICE_URL is not set (Lab 2
+        stack without the cluster)."""
+        import json
+        import os
+        import urllib.error
+        import urllib.request
+        from concurrent.futures import ThreadPoolExecutor
+
+        import pandas as pd
+
+        from tse_dzhynsa_bot import warehouse as wh
+
+        base = os.environ.get("ML_SERVICE_URL", "")
+        day = batch_day()
+        if not base:
+            print(f"serve {day}: skipped, ML_SERVICE_URL is not set")
+            return
+        raw = pd.read_parquet(staging(day, "raw"))
+        clean = pd.read_parquet(staging(day, "clean"))[["channel", "id", "ts"]]
+        rate = wh.read_features(wh.engine(), day)[["channel", "id", "channel_ad_rate_30d"]]
+        rows = clean.merge(
+            raw.drop_duplicates(["channel", "id"], keep="last"), on=["channel", "id"]
+        ).merge(rate, on=["channel", "id"], how="left")
+
+        def body(r) -> bytes:
+            fwd = r.get("forward_from")
+            links = r.get("links")
+            return json.dumps(
+                {
+                    "text": r["text"],
+                    "channel": r["channel"],
+                    "id": int(r["id"]),
+                    "ts": pd.Timestamp(r["ts"]).isoformat(),
+                    "links": [str(u) for u in links] if links is not None else [],
+                    "forward_from": None if fwd is None or pd.isna(fwd) else int(fwd),
+                    "channel_ad_rate_30d": 0.0
+                    if pd.isna(r["channel_ad_rate_30d"])
+                    else float(r["channel_ad_rate_30d"]),
+                },
+                ensure_ascii=False,
+            ).encode("utf-8")
+
+        def send(r) -> str:
+            req = urllib.request.Request(
+                f"{base}/predict", body(r), {"Content-Type": "application/json"}
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    return json.loads(resp.read())["verdict"]
+            except (urllib.error.URLError, TimeoutError) as e:
+                return f"error: {e}"
+
+        with ThreadPoolExecutor(4) as pool:
+            verdicts = list(pool.map(send, (r for _, r in rows.iterrows())))
+        counts = pd.Series(verdicts).value_counts().to_dict()
+        errors = sum(v for k, v in counts.items() if k.startswith("error"))
+        print(f"serve {day}: {len(rows)} posts -> {base}/predict, verdicts {counts}")
+        if rows.empty or errors > 0.05 * len(rows):
+            raise RuntimeError(f"serve {day}: {errors} of {len(rows)} requests failed")
+
     @task
     def materialize() -> None:
         # Feast online store: the day's channel_stats (channel_ad_rate_30d) for serving
@@ -204,7 +268,9 @@ def ingest_daily():
     ld = load()
     f = build_features()
     c >> raw >> v >> t >> ld >> f
-    quality_check(raw, t, ld, f) >> materialize() >> predict()
+    qc = quality_check(raw, t, ld, f)
+    qc >> materialize() >> predict()
+    qc >> serve()
 
 
 ingest_daily()

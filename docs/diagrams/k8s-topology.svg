@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900" font-family="Arial, Helvetica, sans-serif">
+<title>TSE_DZHYNSA_BOT: Lab 4 deployment on Minikube</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#495057"/></marker><marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e8590c"/></marker></defs>
+<rect width="1400" height="900" fill="#ffffff"/>
+<text x="700.0" y="34" font-size="20" font-weight="bold" fill="#212529" text-anchor="middle">TSE_DZHYNSA_BOT: Lab 4 deployment on Minikube</text>
+<rect x="30" y="60" width="1340" height="790" rx="8" fill="#ffffff" stroke="#495057" stroke-width="1.5"/>
+<text x="46" y="83" font-size="14" font-weight="bold" fill="#212529" text-anchor="start">Laptop: Windows 11, Docker Desktop on WSL2 (8 GB to containers), CPU only</text>
+<rect x="60" y="100" width="250" height="90" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="185.0" y="132.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">Client</text>
+<text x="185.0" y="152.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">replay.py, up.ps1 smoke request</text>
+<text x="185.0" y="169.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">kubectl port-forward</text>
+<rect x="60" y="230" width="250" height="110" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="185.0" y="263.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">Image build</text>
+<text x="185.0" y="283.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">up.ps1 → minikube docker-env</text>
+<text x="185.0" y="300.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">dzhynsa-ml / -llm / -mlflow</text>
+<text x="185.0" y="317.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">:&lt;git short sha&gt;</text>
+<rect x="60" y="380" width="250" height="300" rx="8" fill="#ffffff" stroke="#495057" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="76" y="403" font-size="14" font-weight="bold" fill="#212529" text-anchor="start">Docker Compose</text>
+<rect x="80" y="420" width="210" height="110" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="185.0" y="462.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">PostgreSQL 16 + pgvector</text>
+<text x="185.0" y="482.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">warehouse, rag_chunks</text>
+<text x="185.0" y="499.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">host.minikube.internal:5432</text>
+<rect x="80" y="550" width="210" height="110" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="185.0" y="592.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">MinIO (pgsty/silo)</text>
+<text x="185.0" y="612.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">DVC remote: data/raw</text>
+<text x="185.0" y="629.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">pulled by up.ps1 to train</text>
+<rect x="340" y="100" width="790" height="720" rx="8" fill="#e7f5ff" stroke="#1c7ed6" stroke-width="1.5"/>
+<text x="356" y="123" font-size="14" font-weight="bold" fill="#212529" text-anchor="start">Minikube 1.33.1 · Kubernetes 1.30.0 · 4 GB, 2 CPU · namespace dzhynsa</text>
+<rect x="370" y="145" width="230" height="150" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="485.0" y="180.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">ml</text>
+<text x="485.0" y="200.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">Deployment + Service :8000</text>
+<text x="485.0" y="217.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">dzhynsa-ml:&lt;sha&gt;</text>
+<text x="485.0" y="234.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">ready: /health 503 until</text>
+<text x="485.0" y="251.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">models:/dzhynsa-tfidf@champion</text>
+<text x="485.0" y="268.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">live: /livez</text>
+<rect x="630" y="145" width="230" height="150" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="745.0" y="180.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">llm</text>
+<text x="745.0" y="200.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">Deployment + Service :8001</text>
+<text x="745.0" y="217.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">dzhynsa-llm:&lt;sha&gt;, e5 baked in</text>
+<text x="745.0" y="234.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">ready: /health (config, prompts,</text>
+<text x="745.0" y="251.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">API key, embedder)</text>
+<text x="745.0" y="268.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">live: /livez</text>
+<rect x="890" y="145" width="220" height="150" rx="8" fill="#fff4e6" stroke="#e8590c" stroke-width="1.5"/>
+<text x="1000.0" y="189.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">mlflow</text>
+<text x="1000.0" y="209.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">Deployment + Service :5000</text>
+<text x="1000.0" y="226.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">MLflow 3.16.1, --workers 1</text>
+<text x="1000.0" y="243.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">sqlite + artifacts on PVC</text>
+<text x="1000.0" y="260.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">registry: @champion</text>
+<rect x="370" y="345" width="230" height="110" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="485.0" y="378.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">PVC monitoring-data</text>
+<text x="485.0" y="398.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">requests/requests.jsonl</text>
+<text x="485.0" y="415.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">(every /predict)</text>
+<text x="485.0" y="432.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">reports/drift_*.html</text>
+<rect x="630" y="345" width="230" height="110" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="745.0" y="378.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">CronJob drift</text>
+<text x="745.0" y="398.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">*/5 min, image dzhynsa-ml</text>
+<text x="745.0" y="415.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">Evidently DataDriftPreset</text>
+<text x="745.0" y="432.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">last 15 min vs reference</text>
+<rect x="890" y="345" width="220" height="110" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="1000.0" y="369.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">Config and secrets</text>
+<text x="1000.0" y="389.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">ConfigMaps: ml-config, llm-config</text>
+<text x="1000.0" y="406.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">(rag.yaml), llm-prompts</text>
+<text x="1000.0" y="423.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">Secrets: API key, warehouse,</text>
+<text x="1000.0" y="440.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">alertmanager (Telegram)</text>
+<rect x="370" y="520" width="230" height="100" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="485.0" y="557.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">Pushgateway</text>
+<text x="485.0" y="577.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">drift numbers from the job</text>
+<text x="485.0" y="594.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">(it runs and exits)</text>
+<rect x="630" y="520" width="230" height="100" rx="8" fill="#fff4e6" stroke="#e8590c" stroke-width="1.5"/>
+<text x="745.0" y="548.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">Prometheus</text>
+<text x="745.0" y="568.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">scrapes ml, llm /metrics</text>
+<text x="745.0" y="585.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">and Pushgateway</text>
+<text x="745.0" y="602.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">rules: monitoring/alerts.yml</text>
+<rect x="890" y="520" width="220" height="100" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="1000.0" y="566.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">Alertmanager</text>
+<text x="1000.0" y="586.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">route → telegram receiver</text>
+<rect x="630" y="680" width="230" height="100" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="745.0" y="717.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">Grafana</text>
+<text x="745.0" y="737.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">dashboard from</text>
+<text x="745.0" y="754.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">monitoring/dashboard.json</text>
+<rect x="890" y="680" width="220" height="100" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="1000.0" y="717.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">PVC mlflow-data</text>
+<text x="1000.0" y="737.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">mlflow.db, artifacts</text>
+<text x="1000.0" y="754.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">(model, reference.parquet)</text>
+<rect x="1160" y="145" width="190" height="110" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="1255.0" y="187.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">Anthropic API</text>
+<text x="1255.0" y="207.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">Claude Haiku 5.5</text>
+<text x="1255.0" y="224.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">(model in rag.yaml)</text>
+<rect x="1160" y="520" width="190" height="100" rx="8" fill="#fff4e6" stroke="#e8590c" stroke-width="1.5"/>
+<text x="1255.0" y="557.0" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">Telegram</text>
+<text x="1255.0" y="577.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">@dzhynsa_bot →</text>
+<text x="1255.0" y="594.0" font-size="13" font-weight="normal" fill="#495057" text-anchor="middle">owner's private chat</text>
+<path d="M310,160 L370,160" fill="none" stroke="#495057" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="309.6" y="140" width="60.8" height="16" fill="#ffffff"/>
+<text x="340" y="152" font-size="12" font-weight="normal" fill="#495057" text-anchor="middle">/predict</text>
+<path d="M485,145 L485,133 L1000,133 L1000,145" fill="none" stroke="#495057" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="678.3" y="125" width="133.39999999999998" height="16" fill="#ffffff"/>
+<text x="745" y="137" font-size="12" font-weight="normal" fill="#495057" text-anchor="middle">load model by alias</text>
+<path d="M485,295 L485,345" fill="none" stroke="#495057" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="491.1" y="313" width="27.799999999999997" height="16" fill="#ffffff"/>
+<text x="505" y="325" font-size="12" font-weight="normal" fill="#495057" text-anchor="middle">log</text>
+<path d="M600,400 L630,400" fill="none" stroke="#495057" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M950,295 L950,330 L800,330 L800,345" fill="none" stroke="#495057" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="846.3" y="322" width="67.4" height="16" fill="#ffffff"/>
+<text x="880" y="334" font-size="12" font-weight="normal" fill="#495057" text-anchor="middle">reference</text>
+<path d="M700,455 L700,490 L485,490 L485,520" fill="none" stroke="#495057" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="572.8" y="482" width="34.4" height="16" fill="#ffffff"/>
+<text x="590" y="494" font-size="12" font-weight="normal" fill="#495057" text-anchor="middle">push</text>
+<path d="M630,570 L600,570" fill="none" stroke="#495057" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="615" y="548" font-size="12" font-weight="normal" fill="#495057" text-anchor="middle">scrape</text>
+<path d="M745,520 L745,505 L615,505 L615,230 L600,230" fill="none" stroke="#495057" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M615,312 L700,312 L700,295" fill="none" stroke="#495057" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="660" y="520" font-size="12" font-weight="normal" fill="#495057" text-anchor="middle">scrape /metrics</text>
+<path d="M860,570 L890,570" fill="none" stroke="#e8590c" stroke-width="1.6" marker-end="url(#o)"/>
+<rect x="851.2" y="550" width="47.599999999999994" height="16" fill="#ffffff"/>
+<text x="875" y="562" font-size="12" font-weight="normal" fill="#e8590c" text-anchor="middle">alerts</text>
+<path d="M1110,570 L1160,570" fill="none" stroke="#e8590c" stroke-width="1.6" marker-end="url(#o)"/>
+<rect x="1111.2" y="550" width="47.599999999999994" height="16" fill="#ffffff"/>
+<text x="1135" y="562" font-size="12" font-weight="normal" fill="#e8590c" text-anchor="middle">notify</text>
+<path d="M745,680 L745,620" fill="none" stroke="#495057" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="749.5" y="643" width="41.0" height="16" fill="#ffffff"/>
+<text x="770" y="655" font-size="12" font-weight="normal" fill="#495057" text-anchor="middle">query</text>
+<path d="M860,270 L875,270 L875,312 L1140,312 L1140,200 L1160,200" fill="none" stroke="#495057" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="999.5" y="304" width="41.0" height="16" fill="#ffffff"/>
+<text x="1020" y="316" font-size="12" font-weight="normal" fill="#495057" text-anchor="middle">HTTPS</text>
+<path d="M660,295 L660,322 L330,322 L330,475 L290,475" fill="none" stroke="#495057" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="364.6" y="314" width="60.8" height="16" fill="#ffffff"/>
+<text x="395" y="326" font-size="12" font-weight="normal" fill="#495057" text-anchor="middle">pgvector</text>
+<path d="M1110,250 L1122,250 L1122,730 L1110,730" fill="none" stroke="#495057" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M310,285 L340,285" fill="none" stroke="#495057" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="301.2" y="265" width="47.599999999999994" height="16" fill="#ffffff"/>
+<text x="325" y="277" font-size="12" font-weight="normal" fill="#495057" text-anchor="middle">images</text>
+<text x="700.0" y="882" font-size="12" font-weight="normal" fill="#495057" text-anchor="middle">Two services, one registry, one dashboard; the LLM and the vector store stay outside the cluster. Orange: the drift alert path.</text>
+</svg>

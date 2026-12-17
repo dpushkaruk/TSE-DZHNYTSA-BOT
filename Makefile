@@ -53,5 +53,5 @@ reproduce:
 
 index:
 	uv run python -m tse_dzhynsa_bot.rag build
-
+в
 .PHONY: setup lint test up down pull push backfill collect marks run rerun bad-batch count train reproduce index

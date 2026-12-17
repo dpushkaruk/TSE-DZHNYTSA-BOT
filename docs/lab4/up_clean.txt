@@ -1,0 +1,36 @@
+﻿# minikube delete; powershell -ExecutionPolicy Bypass -File scripts\up.ps1   (2026-12-16, laptop CPU, empty Minikube, no images)
+# stage lines (seconds since start) and the end of the output
+== warehouse (pgvector) and MinIO (DVC remote) from docker-compose  (0 s)
+== minikube  (3 s)
+== images tagged with the commit (b634add), built by minikube's Docker daemon  (170 s)
+== namespace, secrets and configmaps (from .env and repo files)  (964 s)
+== manifests (image tag b634add)  (972 s)
+== champion in the in-cluster registry  (1181 s)
+registered dzhynsa-tfidf v1 as champion
+== waiting for readiness  (1447 s)
+== smoke request  (1459 s)
+health: {"status":"ok","model":"dzhynsa-tfidf/1","alias":"champion","threshold":0.38999999999999996,"run_id":"508c18abc26540ea9bde5b5097b16a7c","git_sha":"b634add"}
+predict: {"verdict":"dzhynsa","p_ad":0.438806,"marked":false,"threshold":0.38999999999999996,"model":"dzhynsa-tfidf/1"}
+== done in 24 min  (1464 s)
+# llm and mlflow restarts below: liveness killed them during the cold start; startup probes were added after this run
+# (k8s/10-mlflow.yaml, k8s/30-llm.yaml). The failed drift pod ran while MLflow was still starting; its retry completed.
+
+NAME                               READY   STATUS      RESTARTS        AGE
+pod/alertmanager-d7f9bdff5-tgtnj   1/1     Running     0               8m
+pod/drift-29957620-dmqbj           0/1     Error       0               6m49s
+pod/drift-29957620-rf2hx           0/1     Completed   0               5m55s
+pod/drift-29957625-bl8kx           0/1     Completed   0               114s
+pod/grafana-645785b789-ws5s7       1/1     Running     0               8m2s
+pod/llm-59944489c8-rj5jx           1/1     Running     2 (3m43s ago)   8m
+pod/ml-56487cdd48-gs9tq            1/1     Running     0               17s
+pod/mlflow-69d5968659-g8d2t        1/1     Running     1 (5m53s ago)   8m10s
+pod/prometheus-6ccb4f64cf-bbc6p    1/1     Running     0               8m
+pod/pushgateway-55d46dbbbf-zjbmg   1/1     Running     0               8m5s
+NAME                   TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)    AGE
+service/alertmanager   ClusterIP   10.99.91.222     <none>        9093/TCP   8m3s
+service/grafana        ClusterIP   10.97.131.189    <none>        3000/TCP   8m2s
+service/llm            ClusterIP   10.104.89.26     <none>        8001/TCP   8m7s
+service/ml             ClusterIP   10.104.120.195   <none>        8000/TCP   8m9s
+service/mlflow         ClusterIP   10.109.9.162     <none>        5000/TCP   8m10s
+service/prometheus     ClusterIP   10.103.102.75    <none>        9090/TCP   8m4s
+service/pushgateway    ClusterIP   10.102.118.183   <none>        9091/TCP   8m5s
