@@ -140,8 +140,14 @@ def entity_semantic(eng, cfg: dict, entities: list[dict], k: int, unmarked_keys:
         for h in rag.search(eng, embedder, f"реклама {e['name']}", k * 3, version):
             own = h["channel"] in e.get("exclude_channels", set())
             if (h["channel"], h["post_id"]) in unmarked_keys and not own:
-                rows.append({"channel": h["channel"], "id": h["post_id"], "entity": e["name"],
-                             "match": f"semantic {h['score']:.2f}"})
+                rows.append(
+                    {
+                        "channel": h["channel"],
+                        "id": h["post_id"],
+                        "entity": e["name"],
+                        "match": f"semantic {h['score']:.2f}",
+                    }
+                )
         rows_e = [r for r in rows if r["entity"] == e["name"]]
         rows = [r for r in rows if r["entity"] != e["name"]] + rows_e[:k]
     return pd.DataFrame(rows, columns=["channel", "id", "entity", "match"])

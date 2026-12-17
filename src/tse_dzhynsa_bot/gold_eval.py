@@ -37,10 +37,18 @@ ROOT = Path(__file__).resolve().parents[2]
 EXPERIMENT = "dzhynsa-gold"
 DEFAULT_GOLD = ROOT / "data" / "gold" / "dzhynsa_gold_v1.csv"
 LABELS = {
-    "ad": "ad", "yes": "ad", "так": "ad", "commercial": "ad",
-    "pol": "pol", "political": "pol", "політ": "pol",
-    "no": "no", "ні": "no", "не": "no",
-    "unsure": "unsure", "?": "unsure",
+    "ad": "ad",
+    "yes": "ad",
+    "так": "ad",
+    "commercial": "ad",
+    "pol": "pol",
+    "political": "pol",
+    "політ": "pol",
+    "no": "no",
+    "ні": "no",
+    "не": "no",
+    "unsure": "unsure",
+    "?": "unsure",
 }
 
 
@@ -53,9 +61,7 @@ def read_gold(path: Path) -> pd.DataFrame:
 
 
 def join_features(eng, gold: pd.DataFrame) -> pd.DataFrame:
-    q = text(
-        "SELECT * FROM features WHERE feature_version = :v AND day BETWEEN :s AND :e"
-    )
+    q = text("SELECT * FROM features WHERE feature_version = :v AND day BETWEEN :s AND :e")
     days = pd.to_datetime(gold["day"]).dt.date
     f = pd.read_sql(q, eng, params={"v": FEATURE_VERSION, "s": days.min(), "e": days.max()})
     f = f.drop(columns=[c for c in ("label",) if c in f.columns])
@@ -117,12 +123,15 @@ def main() -> None:
         raise SystemExit("no labelled posts found in the features table")
     df["label_ad"] = (df["label"] != "no").astype(int)
     cfg = rag.load_config(args.config)
-    results, params = {}, {
-        "gold_path": args.gold.resolve().relative_to(ROOT).as_posix(),
-        "gold_sha256": prompts.file_sha256(args.gold)[:12],
-        "n_posts": len(df),
-        **{f"n_{k}": int(v) for k, v in df["label"].value_counts().items()},
-    }
+    results, params = (
+        {},
+        {
+            "gold_path": args.gold.resolve().relative_to(ROOT).as_posix(),
+            "gold_sha256": prompts.file_sha256(args.gold)[:12],
+            "n_posts": len(df),
+            **{f"n_{k}": int(v) for k, v in df["label"].value_counts().items()},
+        },
+    )
 
     mlflow.set_experiment(EXPERIMENT)
     name = Path(args.prompt).stem if args.prompt else "config_prompt"
@@ -144,7 +153,9 @@ def main() -> None:
             flag = preds["is_ad"].astype(bool)
             results["llm"] = type_metrics(df["label"], flag, preds["p"])
             df["llm_is_ad"], df["llm_type"], df["llm_reason"] = (
-                preds["is_ad"], preds["type"], preds["reason"]
+                preds["is_ad"],
+                preds["type"],
+                preds["reason"],
             )
             metrics |= {f"llm_{k}": v for k, v in results["llm"].items()}
             metrics |= latency_metrics(replies, "llm_")
@@ -164,8 +175,10 @@ def main() -> None:
     print("| model | recall ad | recall pol | false flags on no | precision | PR-AUC |")
     print("|---|---|---|---|---|---|")
     for name, m in results.items():
-        cells = [m.get(k, float("nan")) for k in
-                 ("recall_ad", "recall_pol", "false_flag_rate_no", "precision", "pr_auc")]
+        cells = [
+            m.get(k, float("nan"))
+            for k in ("recall_ad", "recall_pol", "false_flag_rate_no", "precision", "pr_auc")
+        ]
         print(f"| {name} | " + " | ".join(f"{v:.2f}" for v in cells) + " |")
 
 
