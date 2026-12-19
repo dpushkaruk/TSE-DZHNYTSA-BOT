@@ -1,9 +1,11 @@
-"""LLM service for Lab 4 (Minikube): a thin container around the Lab 3 code.
+"""LLM service for Lab 4 (Minikube): a thin container around the Lab 3 code, on LangChain.
 
 The model is not in the cluster: answers come from the API in configs/rag.yaml (`llm`,
 Claude Haiku 5.5), retrieval from pgvector in the warehouse (WAREHOUSE_URL). The model,
 prompt files and top_k are read from the same configs/rag.yaml as Lab 3 (a ConfigMap
-in the cluster), so the evaluated setup is the served one.
+in the cluster), so the evaluated setup is the served one. LangChain pieces (lc.py):
+ChatAnthropic, PgVectorRetriever over rag_chunks, PromptTemplates from prompts/*.md,
+and the LCEL chain retriever -> prompt -> model for /ask.
 
     uvicorn tse_dzhynsa_bot.llm_service:app --port 8001
 
@@ -22,9 +24,10 @@ import time
 from fastapi import FastAPI, HTTPException, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel
+from sqlalchemy.exc import SQLAlchemyError
 
-from tse_dzhynsa_bot import prompts, rag
-from tse_dzhynsa_bot.llm import make_client, parse_json
+from tse_dzhynsa_bot import lc, prompts, rag
+from tse_dzhynsa_bot.llm import parse_json
 
 CONFIG = os.environ.get("RAG_CONFIG", str(rag.DEFAULT_CONFIG))
 GIT_SHA = os.environ.get("GIT_SHA", "unknown")
@@ -48,14 +51,20 @@ def _load_once() -> None:
         cfg = rag.load_config(CONFIG)
         if cfg["llm"].get("provider") == "anthropic" and not os.environ.get("ANTHROPIC_API_KEY"):
             raise RuntimeError("ANTHROPIC_API_KEY is not set (Secret dzhynsa-secrets)")
+        answer, classify = (
+            prompts.load(cfg["prompts"]["answer"]),
+            prompts.load(cfg["prompts"]["classify"]),
+        )
         state.update(
             cfg=cfg,
             version=rag.index_version(cfg),
-            answer=prompts.load(cfg["prompts"]["answer"]),
-            classify=prompts.load(cfg["prompts"]["classify"]),
-            client=make_client(cfg["llm"]),
+            answer=answer,
+            classify=classify,
+            answer_t=lc.template(answer),
+            classify_t=lc.template(classify),
+            model=lc.chat_model(cfg["llm"]),
         )
-        state["embedder"] = rag.Embedder(cfg)  # slowest part: ONNX session
+        state["embeddings"] = lc.E5Embeddings(cfg)  # slowest part: ONNX session
         state["error"] = None
         print(f"ready: index {state['version']}, model {cfg['llm']['model']}", flush=True)
     except Exception as e:
@@ -115,12 +124,18 @@ def _bill(reply) -> dict:
     }
 
 
+def _retriever(k: int) -> lc.PgVectorRetriever:
+    return lc.PgVectorRetriever(
+        engine=_engine(), embeddings=state["embeddings"], index_version=state["version"], k=k
+    )
+
+
 def _search(query: str, k: int) -> list[dict]:
     try:
-        hits = rag.search(_engine(), state["embedder"], query, k, state["version"])
-    except Exception as e:  # warehouse outside the cluster is down
+        docs = _retriever(k).invoke(query)
+    except SQLAlchemyError as e:  # warehouse outside the cluster is down
         raise HTTPException(503, f"retrieval unavailable: {e.__class__.__name__}") from e
-    return [h | {"day": str(h["day"]), "score": round(float(h["score"]), 4)} for h in hits]
+    return [lc.doc_to_hit(d) for d in docs]
 
 
 @app.get("/livez")
@@ -168,12 +183,19 @@ def ask(req: AskRequest) -> dict:
     with Timer("/ask"):
         _ready()
         k = req.top_k or state["cfg"]["retrieval"]["top_k"]
-        hits = _search(req.question, k)
-        context = "\n\n".join(f"[{h['chunk_id']}] ({h['day']}) {h['text']}" for h in hits)
-        reply = state["client"].chat(state["answer"].render(context=context, question=req.question))
+        chain = lc.rag_chain(_retriever(k), state["answer_t"], state["model"])
+        t0 = time.perf_counter()
+        try:
+            out = chain.invoke(req.question)
+        except SQLAlchemyError as e:
+            raise HTTPException(503, f"retrieval unavailable: {e.__class__.__name__}") from e
+        reply = lc.reply(out["answer"], state["cfg"]["llm"], time.perf_counter() - t0)
         return {
             "answer": reply.text,
-            "sources": [{"chunk_id": h["chunk_id"], "score": h["score"]} for h in hits],
+            "sources": [
+                {"chunk_id": d.metadata["chunk_id"], "score": d.metadata["score"]}
+                for d in out["docs"]
+            ],
             "prompt_sha256": state["answer"].sha256[:12],
             **_bill(reply),
         }
@@ -187,7 +209,9 @@ class ClassifyRequest(BaseModel):
 def classify(req: ClassifyRequest) -> dict:
     with Timer("/classify"):
         _ready()
-        reply = state["client"].chat(state["classify"].render(post=req.text, examples=""))
+        t0 = time.perf_counter()
+        msg = (state["classify_t"] | state["model"]).invoke({"post": req.text, "examples": ""})
+        reply = lc.reply(msg, state["cfg"]["llm"], time.perf_counter() - t0)
         out = parse_json(reply.text) or {}
         is_ad = bool(out.get("is_ad", False))
         return {

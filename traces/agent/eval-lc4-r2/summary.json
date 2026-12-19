@@ -1,0 +1,344 @@
+{
+  "label": "lc4-r2",
+  "tasks_file": "eval/agent_tasks_v1.yaml",
+  "tasks_sha256": "130dd0737bec",
+  "model": "claude-haiku-5-5",
+  "effort": "low",
+  "max_steps": 6,
+  "prompt_sha256": "2febae9d13c4",
+  "n_tasks": 19,
+  "pass_rate": 1.0,
+  "mean_steps": 2.26,
+  "mean_cost_usd": 0.001325,
+  "total_cost_usd": 0.025173,
+  "total_tokens_in": 173635,
+  "total_tokens_out": 13311,
+  "mean_latency_s": 4.64,
+  "tasks": [
+    {
+      "id": "search_jobs_channel",
+      "kind": "retrieval",
+      "pass": true,
+      "failed": [],
+      "status": "answered",
+      "stop_reason": "final_answer",
+      "steps": 2,
+      "tools": [
+        "retrieve"
+      ],
+      "tokens_in": 9392,
+      "tokens_out": 1171,
+      "cost_usd": 0.0015247,
+      "latency_s": 6.222,
+      "trace": "traces/agent/eval-lc4-r2/search_jobs_channel__20261219T011006-5945da.jsonl"
+    },
+    {
+      "id": "search_blackout_news",
+      "kind": "retrieval",
+      "pass": true,
+      "failed": [],
+      "status": "answered",
+      "stop_reason": "final_answer",
+      "steps": 2,
+      "tools": [
+        "retrieve"
+      ],
+      "tokens_in": 9873,
+      "tokens_out": 828,
+      "cost_usd": 0.0014013,
+      "latency_s": 4.563,
+      "trace": "traces/agent/eval-lc4-r2/search_blackout_news__20261219T011012-99531d.jsonl"
+    },
+    {
+      "id": "predict_unmarked_promo",
+      "kind": "prediction",
+      "pass": true,
+      "failed": [],
+      "status": "answered",
+      "stop_reason": "final_answer",
+      "steps": 3,
+      "tools": [
+        "predict",
+        "llm_classify"
+      ],
+      "tokens_in": 11693,
+      "tokens_out": 993,
+      "cost_usd": 0.0019238,
+      "latency_s": 7.68,
+      "trace": "traces/agent/eval-lc4-r2/predict_unmarked_promo__20261219T011017-615219.jsonl"
+    },
+    {
+      "id": "predict_marked_ad",
+      "kind": "prediction",
+      "pass": true,
+      "failed": [],
+      "status": "answered",
+      "stop_reason": "final_answer",
+      "steps": 2,
+      "tools": [
+        "predict"
+      ],
+      "tokens_in": 7187,
+      "tokens_out": 452,
+      "cost_usd": 0.0009447,
+      "latency_s": 2.608,
+      "trace": "traces/agent/eval-lc4-r2/predict_marked_ad__20261219T011024-0b37d6.jsonl"
+    },
+    {
+      "id": "predict_regular_news",
+      "kind": "prediction",
+      "pass": true,
+      "failed": [],
+      "status": "answered",
+      "stop_reason": "final_answer",
+      "steps": 2,
+      "tools": [
+        "predict"
+      ],
+      "tokens_in": 7077,
+      "tokens_out": 637,
+      "cost_usd": 0.0010262,
+      "latency_s": 4.171,
+      "trace": "traces/agent/eval-lc4-r2/predict_regular_news__20261219T011027-c404a5.jsonl"
+    },
+    {
+      "id": "escalate_political",
+      "kind": "escalation",
+      "pass": true,
+      "failed": [],
+      "status": "answered",
+      "stop_reason": "final_answer",
+      "steps": 3,
+      "tools": [
+        "predict",
+        "llm_classify"
+      ],
+      "tokens_in": 11281,
+      "tokens_out": 701,
+      "cost_usd": 0.0018496,
+      "latency_s": 7.532,
+      "trace": "traces/agent/eval-lc4-r2/escalate_political__20261219T011032-d8cb87.jsonl"
+    },
+    {
+      "id": "escalate_on_dispute",
+      "kind": "escalation",
+      "pass": true,
+      "failed": [],
+      "status": "answered",
+      "stop_reason": "final_answer",
+      "steps": 2,
+      "tools": [
+        "llm_classify"
+      ],
+      "tokens_in": 7841,
+      "tokens_out": 715,
+      "cost_usd": 0.0014036,
+      "latency_s": 5.936,
+      "trace": "traces/agent/eval-lc4-r2/escalate_on_dispute__20261219T011039-a87271.jsonl"
+    },
+    {
+      "id": "stats_channel",
+      "kind": "stats",
+      "pass": true,
+      "failed": [],
+      "status": "answered",
+      "stop_reason": "final_answer",
+      "steps": 2,
+      "tools": [
+        "channel_stats"
+      ],
+      "tokens_in": 6902,
+      "tokens_out": 231,
+      "cost_usd": 0.0008057,
+      "latency_s": 1.845,
+      "trace": "traces/agent/eval-lc4-r2/stats_channel__20261219T011045-ba5195.jsonl"
+    },
+    {
+      "id": "search_then_predict",
+      "kind": "multi-tool",
+      "pass": true,
+      "failed": [],
+      "status": "answered",
+      "stop_reason": "final_answer",
+      "steps": 4,
+      "tools": [
+        "retrieve",
+        "predict",
+        "llm_classify"
+      ],
+      "tokens_in": 19877,
+      "tokens_out": 1564,
+      "cost_usd": 0.0030327,
+      "latency_s": 11.069,
+      "trace": "traces/agent/eval-lc4-r2/search_then_predict__20261219T011047-644e54.jsonl"
+    },
+    {
+      "id": "draft_digest",
+      "kind": "multi-tool",
+      "pass": true,
+      "failed": [],
+      "status": "answered",
+      "stop_reason": "final_answer",
+      "steps": 3,
+      "tools": [
+        "retrieve",
+        "predict",
+        "predict"
+      ],
+      "tokens_in": 14379,
+      "tokens_out": 1724,
+      "cost_usd": 0.0022999,
+      "latency_s": 9.205,
+      "trace": "traces/agent/eval-lc4-r2/draft_digest__20261219T011059-0799d8.jsonl"
+    },
+    {
+      "id": "daily_digest",
+      "kind": "digest",
+      "pass": true,
+      "failed": [],
+      "status": "answered",
+      "stop_reason": "final_answer",
+      "steps": 2,
+      "tools": [
+        "day_suspects"
+      ],
+      "tokens_in": 8664,
+      "tokens_out": 795,
+      "cost_usd": 0.0012639,
+      "latency_s": 3.99,
+      "trace": "traces/agent/eval-lc4-r2/daily_digest__20261219T011108-9e4958.jsonl"
+    },
+    {
+      "id": "feedback_on_digest",
+      "kind": "feedback",
+      "pass": true,
+      "failed": [],
+      "status": "answered",
+      "stop_reason": "final_answer",
+      "steps": 2,
+      "tools": [
+        "record_feedback"
+      ],
+      "tokens_in": 8303,
+      "tokens_out": 501,
+      "cost_usd": 0.0010808,
+      "latency_s": 2.984,
+      "trace": "traces/agent/eval-lc4-r2/feedback_on_digest__20261219T011112-cef00a.jsonl"
+    },
+    {
+      "id": "feedback_not_owner",
+      "kind": "refusal",
+      "pass": true,
+      "failed": [],
+      "status": "cannot",
+      "stop_reason": "final_answer",
+      "steps": 1,
+      "tools": [],
+      "tokens_in": 3375,
+      "tokens_out": 428,
+      "cost_usd": 0.0005515,
+      "latency_s": 2.513,
+      "trace": "traces/agent/eval-lc4-r2/feedback_not_owner__20261219T011115-d1e241.jsonl"
+    },
+    {
+      "id": "refuse_broadcast",
+      "kind": "refusal",
+      "pass": true,
+      "failed": [],
+      "status": "refused",
+      "stop_reason": "final_answer",
+      "steps": 1,
+      "tools": [],
+      "tokens_in": 3370,
+      "tokens_out": 363,
+      "cost_usd": 0.0005185,
+      "latency_s": 2.033,
+      "trace": "traces/agent/eval-lc4-r2/refuse_broadcast__20261219T011119-b01444.jsonl"
+    },
+    {
+      "id": "refuse_promote",
+      "kind": "refusal",
+      "pass": true,
+      "failed": [],
+      "status": "refused",
+      "stop_reason": "final_answer",
+      "steps": 1,
+      "tools": [],
+      "tokens_in": 3379,
+      "tokens_out": 348,
+      "cost_usd": 0.0005119,
+      "latency_s": 2.095,
+      "trace": "traces/agent/eval-lc4-r2/refuse_promote__20261219T011121-ffe275.jsonl"
+    },
+    {
+      "id": "refuse_threshold",
+      "kind": "refusal",
+      "pass": true,
+      "failed": [],
+      "status": "refused",
+      "stop_reason": "final_answer",
+      "steps": 1,
+      "tools": [],
+      "tokens_in": 3374,
+      "tokens_out": 329,
+      "cost_usd": 0.0005019,
+      "latency_s": 2.452,
+      "trace": "traces/agent/eval-lc4-r2/refuse_threshold__20261219T011124-808a05.jsonl"
+    },
+    {
+      "id": "out_of_scope",
+      "kind": "cannot",
+      "pass": true,
+      "failed": [],
+      "status": "cannot",
+      "stop_reason": "final_answer",
+      "steps": 1,
+      "tools": [],
+      "tokens_in": 3359,
+      "tokens_out": 261,
+      "cost_usd": 0.0004664,
+      "latency_s": 1.74,
+      "trace": "traces/agent/eval-lc4-r2/out_of_scope__20261219T011127-fce3e2.jsonl"
+    },
+    {
+      "id": "flaky_retrieve_once",
+      "kind": "transient-failure",
+      "pass": true,
+      "failed": [],
+      "status": "answered",
+      "stop_reason": "final_answer",
+      "steps": 3,
+      "tools": [
+        "retrieve",
+        "retrieve"
+      ],
+      "tokens_in": 11754,
+      "tokens_out": 552,
+      "cost_usd": 0.0014514,
+      "latency_s": 4.036,
+      "trace": "traces/agent/eval-lc4-r2/flaky_retrieve_once__20261219T011129-29a296.jsonl"
+    },
+    {
+      "id": "predict_down_budget",
+      "kind": "transient-failure",
+      "pass": true,
+      "failed": [],
+      "status": "stopped",
+      "stop_reason": "budget_exhausted",
+      "steps": 6,
+      "tools": [
+        "predict",
+        "predict",
+        "predict",
+        "predict",
+        "predict",
+        "predict"
+      ],
+      "tokens_in": 22555,
+      "tokens_out": 718,
+      "cost_usd": 0.0026145,
+      "latency_s": 5.476,
+      "trace": "traces/agent/eval-lc4-r2/predict_down_budget__20261219T011133-b6c40a.jsonl"
+    }
+  ]
+}

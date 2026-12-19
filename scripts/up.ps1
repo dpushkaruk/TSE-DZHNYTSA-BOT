@@ -56,6 +56,12 @@ if (-not $SkipBuild) {
             Remove-Item "Env:\$v" -ErrorAction SilentlyContinue
         }
     }
+} else { # -SkipBuild after a new commit: the HEAD tag was never built, use the newest built one
+    $built = @((minikube ssh "docker images dzhynsa-ml --format '{{.Tag}}'") -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    if ($built.Count -gt 0 -and $built -notcontains $tag) {
+        Write-Warning "-SkipBuild: no images tagged $tag, using the newest built tag $($built[0])"
+        $tag = $built[0]
+    }
 }
 
 Say "namespace, secrets and configmaps (from .env and repo files)"

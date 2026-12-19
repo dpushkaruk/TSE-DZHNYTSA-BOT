@@ -1,0 +1,31 @@
+# Lab 5: the agent (src/tse_dzhynsa_bot/agent.py). Every bound of the loop is here, not in code,
+# so the evaluated agent is the configured one. design.md 5.5 (what it may do), 6.1 (loop).
+
+llm:                          # Claude Haiku 5.5 via LangChain ChatAnthropic, tool calling (bind_tools)
+  provider: anthropic
+  model: claude-haiku-5-5
+  effort: low                 # Lab 3 setting; the model has no temperature (only the default)
+  max_tokens: 2048            # per step: thinking + tool calls or the final answer
+  price_usd_per_mtok: {input: 0.10, output: 0.50}   # list price, prompts up to 100K tokens
+
+prompt: prompts/agent_v1.md   # system prompt; its sha256 is in every trace
+
+budget:
+  max_steps: 6                # model calls per task; every task in eval/agent_tasks_v1.yaml needs <= 4
+  tool_timeout_s: 20          # one HTTP/DB call; a timeout is a transient error
+
+# Tools the agent may call. Anything else the model asks for is refused in code
+# (agent.ALLOWLIST check), logged as `refused` in the trace and never executed.
+allowlist: [retrieve, predict, llm_classify, channel_stats, day_suspects]
+# The one write, bound and allowed only when the task comes from the owner (the bot's owner
+# chat): an appended label in the warehouse table `feedback`, never an update or a delete.
+owner_allowlist: [record_feedback]
+
+tools:
+  retrieve: {url: "http://localhost:8001/retrieve", k: 5, text_chars: 500}   # llm service (Lab 3 index)
+  predict: {url: "http://localhost:8081/predict"}                            # ml service (Lab 4 champion)
+  channel_stats: {default_days: 30, max_days: 180}                           # warehouse posts_clean
+  llm_classify: {url: "http://localhost:8001/classify"}                      # llm service (Lab 3 classifier, classify_v3)
+  day_suspects: {default_n: 5, cascade_k: 10, text_chars: 400}               # warehouse predictions + LLM cascade on the top 10
+
+traces: traces/agent          # one JSONL file per run

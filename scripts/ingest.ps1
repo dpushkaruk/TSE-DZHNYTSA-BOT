@@ -6,8 +6,10 @@
 # validate -> features -> quality gate -> predictions table + every post to the ML
 # service in the cluster, whose request log is the drift job's window), then stops
 # Airflow, the API and the Lab 2 MLflow again to give the RAM back (-KeepUp leaves them).
+# Lab 5: after a successful run the agent drafts the day's dzhynsa digest and @dzhynsa_bot
+# sends the draft to the owner with an approve button (-NoDigest skips it; tg_bot.py).
 # scripts\schedule_ingest.ps1 registers this script as a daily Windows task.
-param([string]$Day = "", [switch]$KeepUp, [int]$TimeoutMin = 40)
+param([string]$Day = "", [switch]$KeepUp, [int]$TimeoutMin = 40, [switch]$NoDigest)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -76,6 +78,22 @@ try {
     (Native docker exec $af airflow tasks states-for-dag-run ingest_daily $runId).Out | Out-Host
     if ($run.state -ne "success") { throw "run $runId ended as '$($run.state)'" }
     Say "done: the day's posts are in the warehouse and in the ML service's request log"
+
+    if (-not $NoDigest) {
+        Say "Lab 5: the agent drafts the digest, the bot sends it to the owner for approval"
+        $pf = @()
+        foreach ($p in @(@("ml", "8081:8000", 8081), @("llm", "8001:8001", 8001))) {
+            if (-not (Test-NetConnection localhost -Port $p[2] -InformationLevel Quiet -WarningAction SilentlyContinue)) {
+                $pf += Start-Process kubectl -ArgumentList "-n dzhynsa port-forward svc/$($p[0]) $($p[1])" -PassThru -WindowStyle Hidden
+            }
+        }
+        Start-Sleep 4
+        $env:PYTHONIOENCODING = "utf-8"
+        $r = Native uv run --env-file .env python -m tse_dzhynsa_bot.tg_bot digest
+        $r.Out | Select-Object -Last 3 | Out-Host
+        $pf | ForEach-Object { Stop-Process -Id $_.Id -ErrorAction SilentlyContinue }
+        if ($r.Code -ne 0) { Write-Warning "digest failed (the ingest itself succeeded)" }
+    }
 } finally {
     if (-not $KeepUp) {
         Say "stopping Airflow, scoring API and the Lab 2 MLflow (Minikube and the warehouse stay up)"

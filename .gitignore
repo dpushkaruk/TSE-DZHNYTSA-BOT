@@ -24,3 +24,6 @@ feature_repo/data/
 
 # unattended run logs (scripts/run_lab3.ps1)
 logs/
+
+# Lab 5: private Telegram chat memory of the bot (owner messages)
+traces/agent/chats/

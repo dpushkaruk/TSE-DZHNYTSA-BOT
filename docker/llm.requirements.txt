@@ -1,6 +1,8 @@
-# LLM service image (docker/llm.Dockerfile): API client + retrieval, no model weights
+# LLM service image (docker/llm.Dockerfile): API client (LangChain) + retrieval, no model weights
 # except the 120 MB embedding model (baked in at build time). Versions = uv.lock.
 anthropic==2.14.0
+langchain-core==1.9.5
+langchain-anthropic==1.9.1
 numpy==2.5.4
 pandas==2.3.3
 pyyaml==6.0.2

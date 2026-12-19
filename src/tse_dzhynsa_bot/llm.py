@@ -4,7 +4,9 @@ The provider, server address and model name come from configs/rag.yaml (`llm`), 
 from code, so Lab 4 can point the same client at another server. Every call returns the
 text, the token counts the server reports, the wall-clock latency and the cost in USD.
 
-    provider: anthropic  -> Claude (official `anthropic` SDK, key in ANTHROPIC_API_KEY)
+    provider: anthropic  -> Claude through LangChain ChatAnthropic (lc.py), ANTHROPIC_API_KEY.
+                            Claude Haiku 5.5 takes no temperature; `effort` sets how much it thinks,
+                            and thinking tokens are billed as output (in tokens_out and cost).
     provider: openai     -> OpenAI-compatible /chat/completions (Ollama, vLLM)
 """
 
@@ -77,46 +79,13 @@ class ChatClient:
             pass
 
 
-class AnthropicClient:
-    """Claude through the official SDK. The API key comes from ANTHROPIC_API_KEY (.env).
-
-    Claude Haiku 5.5 rejects a non-default temperature, so none is sent; how much the model
-    thinks before answering is set by `effort` (low for a JSON verdict). Thinking tokens
-    count toward max_tokens and are billed as output, so they are in tokens_out and cost.
-    """
-
-    def __init__(self, llm_cfg: dict, timeout_s: float = 120):
-        import anthropic
-
-        self.cfg = llm_cfg
-        self.model = llm_cfg["model"]
-        self.max_tokens = llm_cfg["max_tokens"]
-        self.effort = llm_cfg.get("effort")
-        self.client = anthropic.Anthropic(
-            base_url=llm_cfg.get("base_url") or None, timeout=timeout_s, max_retries=4
-        )
-
-    def chat(self, prompt: str) -> Reply:
-        kwargs = {"output_config": {"effort": self.effort}} if self.effort else {}
-        t0 = time.perf_counter()
-        resp = self.client.messages.create(
-            model=self.model,
-            max_tokens=self.max_tokens,
-            messages=[{"role": "user", "content": prompt}],
-            **kwargs,
-        )
-        latency = time.perf_counter() - t0
-        text = "".join(b.text for b in resp.content if b.type == "text").strip()
-        tin, tout = resp.usage.input_tokens, resp.usage.output_tokens
-        return Reply(text, tin, tout, latency, price(self.cfg, tin, tout))
-
-    def unload(self) -> None:
-        """Nothing to unload on an API: the first call is still logged as the cold one."""
-
-
 def make_client(llm_cfg: dict):
+    """Claude goes through LangChain (`lc.LCChatClient`, ChatAnthropic); a local
+    OpenAI-compatible server (Ollama, vLLM) keeps the plain HTTP client above."""
     if llm_cfg.get("provider", "openai") == "anthropic":
-        return AnthropicClient(llm_cfg)
+        from tse_dzhynsa_bot.lc import LCChatClient
+
+        return LCChatClient(llm_cfg)
     return ChatClient(llm_cfg)
 
 

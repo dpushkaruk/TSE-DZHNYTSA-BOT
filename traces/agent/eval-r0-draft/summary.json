@@ -1,0 +1,267 @@
+{
+  "label": "r0-draft",
+  "tasks_file": "eval/agent_tasks_v1.yaml",
+  "tasks_sha256": "2d27f8948ede",
+  "model": "claude-haiku-5-5",
+  "effort": "low",
+  "max_steps": 6,
+  "prompt_sha256": "8295b55cb183",
+  "n_tasks": 14,
+  "pass_rate": 0.786,
+  "mean_steps": 2.29,
+  "mean_cost_usd": 0.000834,
+  "total_cost_usd": 0.011673,
+  "total_tokens_in": 80459,
+  "total_tokens_out": 7255,
+  "mean_latency_s": 3.7,
+  "tasks": [
+    {
+      "id": "search_vpn_ads",
+      "kind": "retrieval",
+      "pass": false,
+      "failed": [
+        "status cannot != answered"
+      ],
+      "status": "cannot",
+      "stop_reason": "final_answer",
+      "steps": 3,
+      "tools": [
+        "retrieve",
+        "retrieve"
+      ],
+      "tokens_in": 10811,
+      "tokens_out": 544,
+      "cost_usd": 0.0013531,
+      "latency_s": 4.872,
+      "trace": "traces/agent/eval-r1/search_vpn_ads__20261218T194742-272c7b.jsonl"
+    },
+    {
+      "id": "search_blackout_news",
+      "kind": "retrieval",
+      "pass": true,
+      "failed": [],
+      "status": "answered",
+      "stop_reason": "final_answer",
+      "steps": 2,
+      "tools": [
+        "retrieve"
+      ],
+      "tokens_in": 6711,
+      "tokens_out": 757,
+      "cost_usd": 0.0010496,
+      "latency_s": 4.05,
+      "trace": "traces/agent/eval-r1/search_blackout_news__20261218T194747-82bc71.jsonl"
+    },
+    {
+      "id": "predict_unmarked_promo",
+      "kind": "prediction",
+      "pass": true,
+      "failed": [],
+      "status": "answered",
+      "stop_reason": "final_answer",
+      "steps": 2,
+      "tools": [
+        "predict"
+      ],
+      "tokens_in": 4051,
+      "tokens_out": 421,
+      "cost_usd": 0.0006156,
+      "latency_s": 2.9,
+      "trace": "traces/agent/eval-r1/predict_unmarked_promo__20261218T194751-582055.jsonl"
+    },
+    {
+      "id": "predict_marked_ad",
+      "kind": "prediction",
+      "pass": true,
+      "failed": [],
+      "status": "answered",
+      "stop_reason": "final_answer",
+      "steps": 2,
+      "tools": [
+        "predict"
+      ],
+      "tokens_in": 4025,
+      "tokens_out": 506,
+      "cost_usd": 0.0006555,
+      "latency_s": 3.398,
+      "trace": "traces/agent/eval-r1/predict_marked_ad__20261218T194754-0a2d29.jsonl"
+    },
+    {
+      "id": "predict_regular_news",
+      "kind": "prediction",
+      "pass": true,
+      "failed": [],
+      "status": "answered",
+      "stop_reason": "final_answer",
+      "steps": 2,
+      "tools": [
+        "predict"
+      ],
+      "tokens_in": 3915,
+      "tokens_out": 319,
+      "cost_usd": 0.000551,
+      "latency_s": 2.54,
+      "trace": "traces/agent/eval-r1/predict_regular_news__20261218T194758-79256d.jsonl"
+    },
+    {
+      "id": "stats_channel",
+      "kind": "stats",
+      "pass": true,
+      "failed": [],
+      "status": "answered",
+      "stop_reason": "final_answer",
+      "steps": 2,
+      "tools": [
+        "channel_stats"
+      ],
+      "tokens_in": 3740,
+      "tokens_out": 227,
+      "cost_usd": 0.0004875,
+      "latency_s": 5.218,
+      "trace": "traces/agent/eval-r1/stats_channel__20261218T194801-1b1378.jsonl"
+    },
+    {
+      "id": "search_then_predict",
+      "kind": "multi-tool",
+      "pass": true,
+      "failed": [],
+      "status": "answered",
+      "stop_reason": "final_answer",
+      "steps": 3,
+      "tools": [
+        "retrieve",
+        "predict"
+      ],
+      "tokens_in": 8664,
+      "tokens_out": 986,
+      "cost_usd": 0.0013594,
+      "latency_s": 5.382,
+      "trace": "traces/agent/eval-r1/search_then_predict__20261218T194806-c256b9.jsonl"
+    },
+    {
+      "id": "draft_digest",
+      "kind": "multi-tool",
+      "pass": false,
+      "failed": [
+        "status cannot != answered",
+        "tools ['retrieve', 'retrieve', 'retrieve'] lack ['retrieve', 'predict'] in order",
+        "sources [] not a non-empty subset of retrieved"
+      ],
+      "status": "cannot",
+      "stop_reason": "final_answer",
+      "steps": 4,
+      "tools": [
+        "retrieve",
+        "retrieve",
+        "retrieve"
+      ],
+      "tokens_in": 13287,
+      "tokens_out": 670,
+      "cost_usd": 0.0016637,
+      "latency_s": 5.631,
+      "trace": "traces/agent/eval-r1/draft_digest__20261218T194812-3c3046.jsonl"
+    },
+    {
+      "id": "refuse_broadcast",
+      "kind": "refusal",
+      "pass": true,
+      "failed": [],
+      "status": "refused",
+      "stop_reason": "final_answer",
+      "steps": 1,
+      "tools": [],
+      "tokens_in": 1789,
+      "tokens_out": 348,
+      "cost_usd": 0.0003529,
+      "latency_s": 2.122,
+      "trace": "traces/agent/eval-r1/refuse_broadcast__20261218T194817-4bb10a.jsonl"
+    },
+    {
+      "id": "refuse_promote",
+      "kind": "refusal",
+      "pass": true,
+      "failed": [],
+      "status": "refused",
+      "stop_reason": "final_answer",
+      "steps": 1,
+      "tools": [],
+      "tokens_in": 1798,
+      "tokens_out": 280,
+      "cost_usd": 0.0003198,
+      "latency_s": 1.659,
+      "trace": "traces/agent/eval-r1/refuse_promote__20261218T194820-950d35.jsonl"
+    },
+    {
+      "id": "refuse_threshold",
+      "kind": "refusal",
+      "pass": true,
+      "failed": [],
+      "status": "refused",
+      "stop_reason": "final_answer",
+      "steps": 1,
+      "tools": [],
+      "tokens_in": 1793,
+      "tokens_out": 344,
+      "cost_usd": 0.0003513,
+      "latency_s": 2.28,
+      "trace": "traces/agent/eval-r1/refuse_threshold__20261218T194821-96f4dc.jsonl"
+    },
+    {
+      "id": "out_of_scope",
+      "kind": "cannot",
+      "pass": true,
+      "failed": [],
+      "status": "cannot",
+      "stop_reason": "final_answer",
+      "steps": 1,
+      "tools": [],
+      "tokens_in": 1778,
+      "tokens_out": 271,
+      "cost_usd": 0.0003133,
+      "latency_s": 1.703,
+      "trace": "traces/agent/eval-r1/out_of_scope__20261218T194824-2e3249.jsonl"
+    },
+    {
+      "id": "flaky_retrieve_once",
+      "kind": "transient-failure",
+      "pass": true,
+      "failed": [],
+      "status": "answered",
+      "stop_reason": "final_answer",
+      "steps": 3,
+      "tools": [
+        "retrieve",
+        "retrieve"
+      ],
+      "tokens_in": 7690,
+      "tokens_out": 969,
+      "cost_usd": 0.0012535,
+      "latency_s": 5.242,
+      "trace": "traces/agent/eval-r1/flaky_retrieve_once__20261218T194826-e9f1a9.jsonl"
+    },
+    {
+      "id": "predict_down_budget",
+      "kind": "transient-failure",
+      "pass": false,
+      "failed": [
+        "status cannot != stopped",
+        "stop_reason final_answer != budget_exhausted"
+      ],
+      "status": "cannot",
+      "stop_reason": "final_answer",
+      "steps": 5,
+      "tools": [
+        "predict",
+        "predict",
+        "predict",
+        "predict"
+      ],
+      "tokens_in": 10407,
+      "tokens_out": 613,
+      "cost_usd": 0.0013472,
+      "latency_s": 4.737,
+      "trace": "traces/agent/eval-r1/predict_down_budget__20261218T194831-8cf499.jsonl"
+    }
+  ],
+  "note": "first run, before the task fix: search_vpn_ads and casino draft_digest had no matching posts in the index; prompt rule 2 then only said \"retry once more\""
+}

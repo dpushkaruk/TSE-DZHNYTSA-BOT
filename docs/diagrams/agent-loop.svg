@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="640" viewBox="0 0 1400 640" font-family="Arial, Helvetica, sans-serif">
+<title>TSE_DZHYNSA_BOT: the agent loop (Lab 5)</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#495057"/></marker><marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e8590c"/></marker></defs>
+<rect width="1400" height="640" fill="#ffffff"/>
+<text x="700" y="34" font-size="20" font-weight="bold" fill="#212529" text-anchor="middle">TSE_DZHYNSA_BOT: the agent loop (Lab 5)</text>
+
+<!-- user task -->
+<rect x="40" y="200" width="200" height="110" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="140" y="236" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">User task</text>
+<text x="140" y="258" font-size="13" fill="#495057" text-anchor="middle">Telegram @dzhynsa_bot: question,</text>
+<text x="140" y="275" font-size="13" fill="#495057" text-anchor="middle">"is this dzhynsa?", daily digest;</text>
+<text x="140" y="292" font-size="13" fill="#495057" text-anchor="middle">eval/agent_tasks_v1.yaml</text>
+<line x1="240" y1="255" x2="318" y2="255" stroke="#495057" stroke-width="1.5" marker-end="url(#a)"/>
+
+<!-- agent -->
+<rect x="320" y="110" width="330" height="290" rx="8" fill="#1c3f94" stroke="#1c3f94" stroke-width="1.5"/>
+<text x="485" y="140" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">Agent (agent.py, LangGraph StateGraph)</text>
+<text x="485" y="160" font-size="13" fill="#dbe4ff" text-anchor="middle">ChatAnthropic (Haiku 5.5).bind_tools, effort low</text>
+<text x="485" y="177" font-size="13" fill="#dbe4ff" text-anchor="middle">system prompt prompts/agent_v1.md (sha256 in trace)</text>
+<rect x="345" y="195" width="280" height="40" rx="4" fill="#e3fafc" stroke="#1c3f94"/>
+<text x="485" y="220" font-size="13" fill="#212529" text-anchor="middle">step budget = 6 model calls (tasks need ≤ 4)</text>
+<rect x="345" y="245" width="280" height="54" rx="4" fill="#e3fafc" stroke="#1c3f94"/>
+<text x="485" y="267" font-size="13" fill="#212529" text-anchor="middle">stop: final_answer(answered | cannot | refused)</text>
+<text x="485" y="285" font-size="13" fill="#212529" text-anchor="middle">or budget spent → status stopped + reason</text>
+<rect x="345" y="309" width="280" height="72" rx="4" fill="#e3fafc" stroke="#1c3f94"/>
+<text x="485" y="330" font-size="13" fill="#212529" text-anchor="middle">allowlist: the 4 read-only tools on the right</text>
+<text x="485" y="348" font-size="13" fill="#212529" text-anchor="middle">other names refused in code, never run;</text>
+<text x="485" y="366" font-size="13" fill="#212529" text-anchor="middle">identical successful call not repeated</text>
+
+<!-- tools -->
+<rect x="800" y="70" width="290" height="80" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="945" y="98" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">retrieve(query, k) → llm /retrieve</text>
+<text x="945" y="118" font-size="13" fill="#495057" text-anchor="middle">LangChain PgVectorRetriever, Lab 3 index</text>
+<text x="945" y="135" font-size="13" fill="#495057" text-anchor="middle">top-k chunks: chunk_id, channel, day, t.me link</text>
+<rect x="800" y="205" width="290" height="80" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="945" y="233" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">predict(text) → ml /predict</text>
+<text x="945" y="253" font-size="13" fill="#495057" text-anchor="middle">Lab 4 champion dzhynsa-tfidf on Minikube</text>
+<text x="945" y="270" font-size="13" fill="#495057" text-anchor="middle">verdict ad | dzhynsa | regular, p_ad</text>
+<rect x="800" y="340" width="290" height="80" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="945" y="368" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">channel_stats · day_suspects</text>
+<text x="945" y="388" font-size="13" fill="#495057" text-anchor="middle">warehouse posts_clean, predictions</text>
+<text x="945" y="405" font-size="13" fill="#495057" text-anchor="middle">channel counts; the day's top P(ad)</text>
+<g stroke="#495057" stroke-width="1.5">
+<line x1="650" y1="150" x2="798" y2="105" marker-end="url(#a)"/><line x1="798" y1="120" x2="650" y2="165" marker-end="url(#a)"/>
+<line x1="650" y1="240" x2="798" y2="240" marker-end="url(#a)"/><line x1="798" y1="255" x2="650" y2="255" marker-end="url(#a)"/>
+<line x1="650" y1="340" x2="798" y2="375" marker-end="url(#a)"/><line x1="798" y1="390" x2="650" y2="355" marker-end="url(#a)"/>
+</g>
+<text x="724" y="230" font-size="12" fill="#495057" text-anchor="middle">call / result</text>
+<text x="724" y="452" font-size="12" fill="#e8590c" text-anchor="middle">timeout, 5xx, connection error</text>
+<text x="724" y="468" font-size="12" fill="#e8590c" text-anchor="middle">→ {"error", "transient": true}</text>
+
+<!-- refused -->
+<rect x="1140" y="70" width="230" height="110" rx="8" fill="#fff5f5" stroke="#c92a2a" stroke-width="1.5"/>
+<text x="1255" y="98" font-size="15" font-weight="bold" fill="#c92a2a" text-anchor="middle">Needs a human</text>
+<text x="1255" y="118" font-size="13" fill="#495057" text-anchor="middle">send to subscribers, publish,</text>
+<text x="1255" y="135" font-size="13" fill="#495057" text-anchor="middle">change threshold or price,</text>
+<text x="1255" y="152" font-size="13" fill="#495057" text-anchor="middle">promote a model: no tool exists,</text>
+<text x="1255" y="169" font-size="13" fill="#495057" text-anchor="middle">digest: owner's button sends it</text>
+
+<!-- answer -->
+<rect x="1140" y="250" width="230" height="110" rx="8" fill="#f8f9fa" stroke="#495057" stroke-width="1.5"/>
+<text x="1255" y="282" font-size="15" font-weight="bold" fill="#212529" text-anchor="middle">Answer</text>
+<text x="1255" y="304" font-size="13" fill="#495057" text-anchor="middle">reply in Telegram + footer</text>
+<text x="1255" y="321" font-size="13" fill="#495057" text-anchor="middle">(status, steps, cost, trace);</text>
+<text x="1255" y="338" font-size="13" fill="#495057" text-anchor="middle">digest draft → owner only</text>
+
+<!-- stop path -->
+<polyline points="485,400 485,520 1255,520 1255,362" fill="none" stroke="#495057" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="870" y="510" font-size="13" fill="#212529" text-anchor="middle">when final_answer is called or the budget is spent</text>
+<circle cx="485" cy="520" r="5" fill="#ffffff" stroke="#495057" stroke-width="1.5"/>
+<line x1="485" y1="525" x2="485" y2="548" stroke="#e8590c" stroke-width="1.5" marker-end="url(#o)"/>
+<rect x="330" y="550" width="310" height="70" rx="35" fill="#fff4e6" stroke="#e8590c" stroke-width="1.5"/>
+<text x="485" y="575" font-size="14" font-weight="bold" fill="#212529" text-anchor="middle">traces/agent/*.jsonl, one file per run</text>
+<text x="485" y="594" font-size="13" fill="#495057" text-anchor="middle">LangChain callback: every step and tool call,</text>
+<text x="485" y="610" font-size="13" fill="#495057" text-anchor="middle">tokens, cost USD, latency, stop reason</text>
+</svg>

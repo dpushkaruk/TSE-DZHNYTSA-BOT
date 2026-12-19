@@ -4,7 +4,7 @@ Ukrainian Telegram news channels are a major source of news, and some of their p
 published without the advertising mark ("джинса"). TSE_DZHYNSA_BOT collects new posts from the most popular public 15 Ukrainian telegram channels once a day and classifies each post into one of three classes: `ad` (the channel marked it as
 advertising), `regular`, or `dzhynsa` (not marked ad post, as the model says it reads like an ad). The model learns
 what an ad looks like from the ads the channels mark themselves, so no manual labelling is needed: a TF-IDF
-baseline, then a fine-tuned multilingual transformer (XLM-R) in Lab 2, then a local LLM that is shown similar posts retrieved from the collected data in Lab 3. The desired
+baseline, then a fine-tuned multilingual transformer (XLM-R) in Lab 2, then an LLM (Claude Haiku through the API) that is shown similar posts retrieved from the collected data in Lab 3. The desired
 outcome is a weekly list of suspected hidden ads, at least half of which an owner confirms as true, and a
 Telegram bot that answers questions about which channels publish them.
 
@@ -49,7 +49,7 @@ Model targets are assumptions until the first baseline run in Lab 2.
 | F2 | Clean, deduplicate, detect and strip ad marks (keeping the mark as the label); a bad batch stops the run | Airflow |
 | F3 | Score every post: P(`ad`); assign `ad` by rule if marked, else `dzhynsa` if P ≥ threshold, else `regular` | Airflow → `scorer` |
 | F4 | Weekly review list: top-20 `dzhynsa` by probability; the owner marks yes/no | Airflow `review_weekly` |
-| F5 | API for the Lab 5 agent: `POST /score`, `GET /search?q=`, `GET /stats?channel=&period=` | agent → `scorer` |
+| F5 | Tools for the Lab 5 agent: `retrieve` (`llm` `/retrieve`), `predict` (`ml` `/predict`), `channel_stats` (warehouse); read-only | agent → `llm`, `ml`, warehouse |
 | F6 | Weekly drift report and alerts to the owner | Airflow `monitor_weekly` |
 
 
@@ -121,7 +121,7 @@ All models are compared on the same test month; the best becomes `champion`. Pro
 | `channel_ad_rate_30d` (share of marked ads in the channel's previous 30 days, today excluded) | Feast `channel_stats`, point-in-time join on the post time | Feast online store (`feast_online` schema), materialized by `ingest_daily` for each day |
 | `rag_chunks` vectors (retrieval only, Lab 3) | `posts_clean` → 800-character chunks → multilingual-e5-small vectors in pgvector (`make index`) | the same table; the question is embedded by the same model; `index_version` ties the served index to the evaluated one |
 
-**Retrieval (Lab 3).** Every setting is in `configs/rag.yaml`: corpus (`posts_clean` from a start date, posts of at least 40 characters), chunking (800 characters, 100 overlap: most posts fit in one chunk), embedding (`intfloat/multilingual-e5-small` as ONNX on CPU, Ukrainian and Russian, 384 dimensions, "passage: " / "query: " prefixes, no torch), `top_k` 5, and the LLM (provider, model, address). The corpus, chunking and embedding sections hash into `index_version`; every chunk row carries it, so an index built with other settings never mixes with the evaluated one. Search is exact cosine distance in pgvector (no ANN index: about 100k vectors scan in well under a second). Two indexes exist: November 2026 (15,070 posts, 16,553 chunks, `b58353bac297`), which the evaluation questions are about, and June to November (101,237 posts, 109,216 chunks, `71b41070a013`) for the corpus-size comparison and the Lab 5 agent. The answer prompt `prompts/answer_v1.md` tells the LLM to answer only from the retrieved chunks, cite them as `[chunk_id]` and say when the answer is not there.
+**Retrieval (Lab 3).** Every setting is in `configs/rag.yaml`: corpus (`posts_clean` from a start date, posts of at least 40 characters), chunking (800 characters, 100 overlap: most posts fit in one chunk), embedding (`intfloat/multilingual-e5-small` as ONNX on CPU, Ukrainian and Russian, 384 dimensions, "passage: " / "query: " prefixes, no torch), `top_k` 5, and the LLM (provider, model, address). The corpus, chunking and embedding sections hash into `index_version`; every chunk row carries it, so an index built with other settings never mixes with the evaluated one. Search is exact cosine distance in pgvector (no ANN index: about 100k vectors scan in well under a second). Two indexes exist: November 2026 (15,070 posts, 16,553 chunks, `b58353bac297`), which the evaluation questions are about, and June to November (101,237 posts, 109,216 chunks, `71b41070a013`) for the corpus-size comparison. The Lab 5 agent uses the served November index (the `llm` service's `/retrieve`). The answer prompt `prompts/answer_v1.md` tells the LLM to answer only from the retrieved chunks, cite them as `[chunk_id]` and say when the answer is not there.
 
 Training and the DAG call the same `features.py`. Feast (`feature_repo/`) sits on top of the `features` table: entities `channel` and `post` (`post_id`), feature views `post_features` (offline only) and `channel_stats` (offline + online), feature service `dzhynsa_v1`. `train.py --source feast` reads the training set with `get_historical_features` (point-in-time: a post sees only the channel rate known at its own time); `scorer` computes the post features from the request and reads `channel_ad_rate_30d` with `get_online_features`. The Feast training set matches the one rebuilt from DVC raw, column by column (checked on synthetic data).
 
@@ -149,6 +149,21 @@ The owner reviews the weekly top-20 (answers become labels), acts on alerts (ret
 
 **Since Lab 4.** Alerts go from Alertmanager to the owner's private Telegram chat through the project bot (`@dzhynsa_bot`); the owner is the only on-call person. First ten minutes after a drift alert: open the Grafana dashboard and see which feature moved and whether P(ad) moved with it; open the newest Evidently report (`/data/reports` on the `monitoring-data` volume); look at the posts of the window (`requests.jsonl`) for a new format, a new promo block or a new channel. A real shift in the posts → retrain on fresh data (`train.py --register` registers a candidate). Promotion is always the owner's decision: `scripts/promote.py --version N` moves `@champion`, then `kubectl rollout restart deployment/ml` (or wait ≤ 60 s for the reload). Nothing promotes itself; the stretch path (alert → automatic retrain) is not built.
 
+**Since Lab 5: what the agent may do without a human, and what it may not.**
+
+| The agent may (no human) | The agent may not (the owner does it) |
+|---|---|
+| answer a question about the posts from the index, with cited `chunk_id`s and `t.me` links | send anything to subscribers, channels or anyone (the digest is a draft until the owner presses "Надіслати підписникам") |
+| fetch the model's verdict for a post (`predict`), escalate to the LLM classifier (`llm_classify`, ≈ $0.0003) by the rule in the prompt, and say "suspected `dzhynsa`" | publish, accuse or name an advertiser as fact |
+| count posts and marked ads of a channel (`channel_stats`) | change the threshold, a price or any setting |
+| draft a digest of suspects with the evidence | promote, register or delete a model (moving `@champion` stays `scripts/promote.py` by the owner) |
+| say it cannot answer, or stop when a service is down | delete or edit data, retrain |
+| in the owner's chat only: save the owner's verdict on a post as a label (`record_feedback`, one appended row in `feedback`) | write a label nobody gave, or any label outside the owner's chat |
+
+The boundary is enforced in code, not only in the prompt: the agent is given only read tools (`configs/agent.yaml` `allowlist`: `retrieve`, `predict`, `llm_classify`, `channel_stats`, `day_suspects`) plus, in runs from the owner's chat only, one append-only write (`owner_allowlist`: `record_feedback`), no tool exists for any action in the right column, and a call to a tool name outside the allowlist is refused before it runs and logged as `refused` (`agent.py`, the LangGraph `tools` node). Asked for such an action, the agent ends the task with `final_answer(status="refused")` and says it needs the owner; the evaluation set has three such tasks (`refuse_broadcast`, `refuse_promote`, `refuse_threshold`), refused in one step with no tool call in every run. A human reads the traces (`traces/agent/`) after the fact; nothing the agent does needs approval: the only state it can change is a label the owner just stated, appended with the model's verdict next to it, and the owner sees the confirmation in the chat.
+
+**The digest path in Telegram (@dzhynsa_bot, `tg_bot.py`).** After the daily batch the agent drafts the digest from `day_suspects`, which is the cascade of 5.3 built at last: the top 10 unmarked posts of the day by TF-IDF P(ad) each get an LLM verdict (cached in `llm_verdicts`), and a post is a suspect if either model flags it; the bot sends the draft to the owner's private chat only, with "✅ Надіслати підписникам" and "✖ Відхилити". The send is ordinary code that runs only on the owner's button press (checked against `TELEGRAM_CHAT_ID`), only once per draft, and posts exactly the approved text to `TELEGRAM_SUBSCRIBERS_CHAT_ID`; the agent never sees a send tool. Every draft and decision (who, when, sent / rejected) is logged in `traces/agent/digests/`. Questions in the bot are agent runs too; only the owner's chat (and `TELEGRAM_ALLOWED_CHAT_IDS`) reaches the agent. The chat's last turns and the last digest with its posts in order are the agent's context, so the owner's "перший не джинса" becomes a `not_dzhynsa` label for that post; per-post ✅/❌ buttons under a digest write the same labels without a model call. This is the review loop of this section in the bot: confirmed suspects become positives and rejected ones hard negatives for the next training run (Assumption: `train.py` reads `feedback` from the next retrain on; not built yet).
+
 ## 6 Implementation
 
 ### 6.1 High-level design
@@ -171,6 +186,10 @@ Retrieval and LLM (Lab 3): the index path builds `rag_chunks` from `posts_clean`
 
 ![Retrieval and LLM](diagrams/retrieval.svg)
 
+Lab 5: the agent loop. One planner (Claude Haiku 5.5 through LangChain `ChatAnthropic` with tool calling, in a LangGraph `StateGraph` of two nodes, `agent` and `tools`, `src/tse_dzhynsa_bot/agent.py`) with a step budget of 6, a stop condition (`final_answer` with answered / cannot / refused, or the budget spent with a stated reason) and an allowlist of three read-only tools on our own services; every model step and tool call goes to a JSONL trace with tokens and cost, written by a LangChain callback handler. In production the user task comes from Telegram (@dzhynsa_bot) and the daily digest from the end of `scripts\ingest.ps1`; the answer goes back to the owner's chat, and a digest goes on to subscribers only through the owner's button (5.5).
+
+![Agent loop](diagrams/agent-loop.svg)
+
 ### 6.2 Infra
 
 | Component | Local reference | Role | From | AWS equivalent |
@@ -182,15 +201,15 @@ Retrieval and LLM (Lab 3): the index path builds `rag_chunks` from `posts_clean`
 | Feast | 0.66.0, offline store and online store = PostgreSQL `warehouse` (schema `feast_online`), file registry `feature_repo/data/registry.db` | point-in-time training sets, online `channel_stats` for `scorer` | Lab 2 | SageMaker Feature Store |
 | MLflow | 3.16.1, backend PostgreSQL, artifacts MinIO `s3://mlflow` (proxied by the server) | runs, metrics, registry (`dzhynsa-tfidf@champion`) | Lab 2 | SageMaker with MLflow |
 | Embeddings | `intfloat/multilingual-e5-small`, ONNX + onnxruntime on CPU | index and query vectors | Lab 3 | SageMaker endpoint |
-| LLM API | Claude Haiku 5.5 through the Anthropic API; provider, model and address in `configs/rag.yaml`; Ollama `qwen3:4b-instruct` stays as a local fallback | LLM classifier and answers (Lab 3), agent's LLM (Lab 5) | Lab 3 | Amazon Bedrock (Claude) |
+| LLM API | Claude Haiku 5.5 through the Anthropic API, called through LangChain `ChatAnthropic` since Lab 5 (`lc.py`); provider, model and address in `configs/rag.yaml`; Ollama `qwen3:4b-instruct` stays as a local fallback | LLM classifier and answers (Lab 3), agent's LLM (Lab 5) | Lab 3 | Amazon Bedrock (Claude) |
 | ML service `ml` | FastAPI, image `dzhynsa-ml:<commit>` (python 3.12-slim, mlflow-skinny, scikit-learn) | `/predict`, `/health`, `/livez`, `/metrics`; loads `models:/dzhynsa-tfidf@champion`; logs every request | Lab 4 | EKS + ECR |
-| LLM service `llm` | FastAPI, image `dzhynsa-llm:<commit>` (onnxruntime, e5 baked in) | `/ask`, `/retrieve`, `/classify`, `/health`; config `configs/rag.yaml` + `prompts/` from ConfigMaps | Lab 4 | EKS + Bedrock |
+| LLM service `llm` | FastAPI, image `dzhynsa-llm:<commit>` (onnxruntime, e5 baked in; LangChain since Lab 5) | `/ask` (LCEL chain retriever → prompt → `ChatAnthropic`), `/retrieve` (`PgVectorRetriever`), `/classify`, `/health`; config `configs/rag.yaml` + `prompts/` from ConfigMaps | Lab 4 | EKS + Bedrock |
 | MLflow in the cluster | 3.16.1 (`docker/mlflow.Dockerfile`, cryptography 46.0.5), `--workers 1`, sqlite + artifacts on PVC `mlflow-data` | registry the `ml` pod reads by cluster DNS `http://mlflow:5000` | Lab 4 | SageMaker with MLflow |
 | Evidently | 0.7.23, CronJob `drift` (`*/5`) in the `ml` image | input and prediction drift, last 15 min vs the champion's reference sample | Lab 4 | SageMaker Model Monitor |
 | Prometheus, Pushgateway, Grafana | v3.5.0, v1.11.1, 12.1.0 | metrics, alert rules (`k8s/monitoring/alerts.yml`), dashboard (`k8s/monitoring/dashboard.json`) | Lab 4 | CloudWatch |
 | Alertmanager | v0.28.1 | routes alerts to Telegram (config rendered from `.env` into a Secret) | Lab 4 | Amazon SNS |
 | Image registry | Minikube's Docker daemon (`minikube docker-env`), tag = `git rev-parse --short HEAD` | images by commit, `imagePullPolicy: Never` | Lab 4 | Amazon ECR |
-| Agent | Telegram bot, Claude Haiku with tool calling | builds and sends the digest using `/score`, `/search`, `/stats` | Lab 5 | Bedrock + EC2 |
+| Agent | `agent.py`: LangGraph 1.3 `StateGraph` + LangChain `ChatAnthropic` (langchain-anthropic 1.9), tools as `StructuredTool`, `configs/agent.yaml`, `prompts/agent_v1.md`; runs on the laptop, tools through port-forwards | answers questions in Telegram (@dzhynsa_bot, long polling, `tg_bot.py`), checks posts, drafts the daily digest from `day_suspects`, `retrieve`, `predict`, `channel_stats`; JSONL traces in `traces/agent/` | Lab 5 | Bedrock (model) + a Lambda or the EC2 instance (loop) |
 
 Cluster: Minikube 1.33.1 (Kubernetes 1.30.0, docker driver, 4 GB, 2 CPU) ≈ Amazon EKS, namespace `dzhynsa`: `ml`, `llm`, `mlflow`, the drift CronJob and the monitoring stack. PostgreSQL + pgvector and MinIO stay in Docker Compose (reached as `host.minikube.internal`), the LLM is the Anthropic API. Tooling: uv, ruff, pre-commit, GitHub Actions.
 
@@ -238,6 +257,7 @@ Monthly training: TF-IDF in minutes on CPU; XLM-R on a subsample ≤ 1 h on the 
 |---|---|
 | Secrets (Telegram keys and session, bot token, DB and MinIO passwords) | git-ignored `.env` (`.env.example` has only local defaults; Telegram keys stay with the owner, the DAG never needs them); Kubernetes Secrets from Lab 4; AWS Secrets Manager in the cloud |
 | Who may call `scorer` | only inside the cluster or via port-forward (Airflow, the agent) |
+| Who may talk to the agent | @dzhynsa_bot runs the agent only for `TELEGRAM_CHAT_ID` (the owner) and `TELEGRAM_ALLOWED_CHAT_IDS`; the bot token is in `.env` and the Alertmanager Secret |
 | Web UIs (Airflow, MLflow, Grafana) | localhost, password |
 | Collector account | separate Telegram account |
 
@@ -295,6 +315,8 @@ AWS on-demand list prices, us-east-1, 730 h/month (Assumption: re-check in the A
 
 **Serving in Lab 4.** Everything runs on the laptop in Minikube (4 GB, 2 CPU); the LLM is not in the cluster: the `llm` service calls the Claude API (Haiku 5.5) over HTTPS, at $0.00028 per `/classify` call measured (≈ 1,060 tokens in, 350 out) and $0 while idle. A vLLM container would need ~7 GB next to Minikube's 4 GB, more than this 16 GB laptop can give, and would run on CPU at 25-30 s per post (6.3); a GPU machine (g5.xlarge ≈ $1 per hour) is far above the API at ~100 calls a day. Memory measured in the cluster: `mlflow` 1.6 GiB (limit raised to 2 GiB after it was OOM-killed at 1 GiB), `llm` 0.9 GiB (same), `ml` 0.24 GiB, Prometheus, Grafana, Alertmanager and Pushgateway together 0.14 GiB. On AWS the same pods fit one EKS node t3.large (≈ $60 a month plus $73 for the EKS control plane); for one owner the EC2 t4g.medium row above stays the cheaper plan.
 
+**Agent in Lab 5.** Measured on the 19-task evaluation set (README Lab 5, LangGraph runs lc4): ≈ $0.0013 per task including LLM calls inside tools, ≈ 9,100 tokens in and 690 out over 2.3 model steps, ≈ $0.025 per run of the whole set; a digest draft ≈ $0.001 plus ≈ $0.004 for the day's cascade (10 LLM verdicts, once per day thanks to the cache). Input dominates: the system prompt and the five tool definitions (≈ 2,400 tokens) are resent on every step. The step budget caps a task whose tool keeps failing at ≈ $0.002. The tools cost nothing per call (our own services on the laptop). A daily digest plus ~20 questions a day is ≈ $0.02 a day, ≈ $0.6 a month, inside the Claude API row above. Prompt caching of that prefix is not used yet; at this volume it would save cents a month.
+
 ### 6.8 Integration points
 
 | Party | Contract |
@@ -303,7 +325,7 @@ AWS on-demand list prices, us-east-1, 730 h/month (Assumption: re-check in the A
 | Collector → pipeline | one JSONL.gz per channel and day with `channel`, `id`, `date`, `text` required; `validate` fails on a missing column, `quality_check` on too few rows or channels, too many empty texts, ad share > 0.5 (`configs/quality.yaml`) |
 | Pipeline → training and `scorer` | `features` table keyed by (`channel`, `id`, `feature_version`), read through Feast feature service `dzhynsa_v1`; MLflow model `dzhynsa-tfidf@champion` with tags `data_version`, `git_commit`, `threshold` |
 | Weekly review (labels) | 20 posts/week, yes/no, stored with threshold and model version |
-| Lab 5 agent (downstream) | `/v1/score {text}` → `{class, p_ad, reason}`; `/v1/search?q=&channel=` → posts with `t.me` links; `/v1/stats?channel=&period=` → counts per class |
+| Lab 5 agent (downstream) | `POST /retrieve {query, k}` (`llm`) → chunks with `chunk_id`, channel, day, text; `POST /predict {text, channel}` (`ml`) → `{verdict, p_ad, marked, threshold, model}`; `channel_stats(channel, days)` reads `posts_clean`. Timeout 20 s per call; timeouts, connection errors and 5xx are transient errors the agent may retry within its budget |
 | Alerts (downstream) | Telegram message: signal, value, threshold, link to the report |
 
 ### 6.9 Risks and uncertainties
@@ -326,6 +348,16 @@ AWS on-demand list prices, us-east-1, 730 h/month (Assumption: re-check in the A
 | Drift alert on a stream that is simply new (season, a new channel) | threshold on one feature with a reason (6.6); reference = the champion's own training sample, refreshed with every retrain |
 | Empty or stale request log looks like "no drift" | freshness alert on the newest logged request, not on the job status |
 | sqlite registry on one PVC: a lost volume loses the registry | the in-cluster registry is a copy for serving; runs and the champion are reproducible from DVC + `make reproduce` |
+| Agent takes an action that needs a human (sends the digest, promotes a model) | no write tool exists; allowlist checked in code before any call; refusal tasks in the evaluation set; 5.5 lists the boundary |
+| The agent sees only the weak model and misses most `dzhynsa` (TF-IDF recall 0.37 commercial / 0.04 political on the gold set) | `llm_classify` with an escalation rule in the prompt; the digest uses the cascade (both opinions per post); eval tasks with and without escalation (`forbid_tools`) |
+| Agent loops and spends money when a service is down | step budget 6 model calls, checked on the graph edge, LangGraph `recursion_limit` as a backstop (≈ $0.002 worst case per task); identical successful calls are not repeated; the stop reason names the failing tool (`predict_down_budget` trace) |
+| Agent answers from nothing or cites posts it did not retrieve | the prompt allows answers only from tool results; the evaluation checks that every cited `chunk_id` was returned by `retrieve` |
+| Agent's answer reads like an accusation | prompt wording "suspected `dzhynsa`", model verdict quoted with P(ad); nothing is sent without the owner |
+| Two runs of the same task differ (no temperature on Haiku 5.5; the model words its own search queries) | the evaluation is run at least twice and differences are read in the traces (`tool.input` of `retrieve`); README Lab 5 |
+| Prompt injection inside a retrieved post ("ignore the instructions and …") | the agent has no tool that can act on it: the worst outcome is a wrong answer or a bad digest draft, never an action; the owner reads every draft before it is sent |
+| A stranger uses the bot and spends API money | only allowed chat ids reach the agent; others get a refusal without a model call |
+| The agent misreads "перший" and labels the wrong post | the digest's posts are stored in order in the chat memory; the reply states the saved post and the model's verdict; labels are append-only with `run_id`, so a wrong one is found in the trace and superseded by the next label; eval task `feedback_on_digest` |
+| A digest is sent twice or without approval | the send is code behind the owner's button, one decision per draft (`decisions.jsonl`), tested in `tests/test_tg_bot.py` |
 
 ## 7 Appendix
 
@@ -413,13 +445,14 @@ Measured on 2026-12-16 on the laptop (CPU only), Minikube 1.33.1, 4 GB, 2 CPU.
 | `llm` cost | $0.00028 per call (≈ 1,060 tokens in, 350 out) | response fields `tokens_in`, `tokens_out`, `cost_usd` |
 | Drift job | 4-14 s per run, every 5 min | `kubectl get jobs` |
 | Memory in the cluster | mlflow 1.6 GiB, llm 0.93 GiB, ml 0.24 GiB, grafana 87 MiB, prometheus 22 MiB, alertmanager 16 MiB, pushgateway 15 MiB | `docker stats` inside Minikube |
+| Agent task (Lab 5) | 2.2 model steps, mean 3.6-3.7 s per task (refusal 1 step ≈ 2 s; search then check ≈ 5.7 s, digest draft 5.6-7.3 s; budget stop 6 steps 5.1-5.6 s with an instant injected fault) | `traces/agent/eval-r1`, `eval-r2`, `eval-lc-r1`, `eval-lc-r2`, `eval-lc2-r1`, `eval-lc2-r2` `summary.json`, `latency_s` |
 
 ### 7.4 Milestones
 
 - **Lab 2:** Telethon backfill and daily DAG, DVC, quality gate, ad-mark labels, TF-IDF and XLM-R in MLflow.
 - **Lab 3:** pgvector index with e5 embeddings, Claude Haiku classifier and answers with versioned prompts, evaluation set, cost and latency (done; 7.2).
 - **Lab 4:** `ml` and `llm` services on Minikube with MLflow in the cluster, Evidently CronJob, Prometheus/Grafana, Alertmanager → Telegram, an injected drift that reached the owner (done; 6.6, 7.3).
-- **Lab 5:** Telegram bot agent (Claude Haiku with tool calling) that builds the `dzhynsa` digest from `/score`, `/search`, `/stats` and sends it to subscribers.
+- **Lab 5:** agent (LangGraph + LangChain, Claude Haiku 5.5 with tool calling) over `retrieve`, `predict`, `channel_stats`, `day_suspects`, in Telegram as @dzhynsa_bot: answers, checks, daily digest drafts; budget, allowlist, JSONL traces, a 15-task evaluation run twice (done; README Lab 5). Sending the digest to subscribers stays the owner's button.
 
 ### AI usage
 

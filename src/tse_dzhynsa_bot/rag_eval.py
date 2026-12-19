@@ -24,7 +24,7 @@ import pandas as pd
 import yaml
 from sqlalchemy import text
 
-from tse_dzhynsa_bot import prompts, rag
+from tse_dzhynsa_bot import lc, prompts, rag
 from tse_dzhynsa_bot.llm import latency_metrics, llm_params, make_client, parse_json
 from tse_dzhynsa_bot.train import data_version, git_commit
 
@@ -130,7 +130,10 @@ def main() -> None:
     # retrieve once at the largest k; smaller k are prefixes of the same ranking
     ks = args.top_k or [cfg["retrieval"]["top_k"]]
     depth = max([*ks, 10])
-    hits_all = [rag.search(eng, embedder, q["question"], depth, version) for q in qs]
+    retriever = lc.PgVectorRetriever(
+        engine=eng, embeddings=lc.E5Embeddings(embedder=embedder), index_version=version, k=depth
+    )  # LangChain retriever over the same pgvector table and SQL as rag.search
+    hits_all = [[lc.doc_to_hit(d) for d in retriever.invoke(q["question"])] for q in qs]
     ranks = [
         rank_of_first_relevant(h, set(q["relevant"])) for q, h in zip(qs, hits_all, strict=True)
     ]
